@@ -54,7 +54,7 @@ priv fn personality(s: [i32]) -> Personality {
 }
 
 priv fn rival_delay(s: [i32]) -> i32 {
-    let extra = s[CPU+9]==3
+    let extra = s[CPU + CAPACITY]==3
     if personality(s) is .Rookie { return if extra { 73 } else { 105 } }
     // The Executioner can follow its opening move on the very next tile.
     if personality(s) is .Executioner { return 15 }
@@ -64,8 +64,8 @@ priv fn rival_delay(s: [i32]) -> i32 {
 // Only extrapolate a committed step. A reversal can fool the Hunter.
 priv fn ahead(s: [i32]) -> u64 {
     let q = s[YOU].to_u64()
-    if s[YOU+2]==0 { return foot(s,YOU) }
-    let next = step(q,s[YOU+5])
+    if s[YOU + MOVE_TICKS]==0 { return foot(s,YOU) }
+    let next = step(q,s[YOU + FACING])
     if open(s,next) && s[FIRE+next]==0 { next } else { q }
 }
 
@@ -140,11 +140,11 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
             let value = 0-7*distance(p,prey)-4*n
             if target(s, p, prey) is .Player { value += 26 }
             if kind is .Rookie && distance(p,prey)<=1 { value -= 14 }
-            if kind is .Trickster && s[DROP+p]==KICK && s[CPU+4]==0 { value += 48 }
+            if kind is .Trickster && s[DROP+p]==KICK && s[CPU + CAN_KICK]==0 { value += 48 }
             if ambush(s,p,prey) { value += if kind is .Hunter { 39 } else { 29 } }
-            if s[DROP+p]>0 && s[CPU+6]==0 { value += 29 }
-            if s[DROP+p]==KICK && s[CPU+4]==0 { value += 21 }
-            if s[DROP+p]==EXTRA && s[CPU+9]==2 { value += 21 }
+            if s[DROP+p]>0 && s[CPU + CHARGED]==0 { value += 29 }
+            if s[DROP+p]==KICK && s[CPU + CAN_KICK]==0 { value += 21 }
+            if s[DROP+p]==EXTRA && s[CPU + CAPACITY]==2 { value += 21 }
             if value>best {
                 best = value
                 dir = first[p]
@@ -169,7 +169,7 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
 // Kick down a clear lane towards the player. Leave time to turn away
 // and never push a drop straight into a flame.
 priv fn counter(s: [i32], p: u64) -> i32 {
-    if s[CPU+4]==0 { return 0 }
+    if s[CPU + CAN_KICK]==0 { return 0 }
     for d: i32 in 1..5 {
         let q = step(p,d)
         if s[FUSE+q]<48 || s[DIR+q]!=0 { continue }
@@ -189,7 +189,7 @@ priv fn counter(s: [i32], p: u64) -> i32 {
 // commit when the full chain forecast still leaves a timed escape.
 priv fn attack(mut s: [i32], p: u64) -> bool {
     let kind = personality(s)
-    if s[CPU+7]!=0 || (!(kind is .Classic) && !open(s,p)) { return false }
+    if s[CPU + COOLDOWN]!=0 || (!(kind is .Classic) && !open(s,p)) { return false }
     if kind is .Executioner && !available(s,CPU) { return false }
     let plan = [0i32; 165]
     forecast(s,mut plan,p)

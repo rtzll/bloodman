@@ -4,7 +4,7 @@ test "warning follows the kicked drop to its landing lane without moving the rea
     let s = fixture()
     start_pair(mut s,1,0)
     for p: u64 in 16..25 { s[TILE+p] = 0 }
-    s[YOU+4] = 1
+    s[YOU + CAN_KICK] = 1
     s[FUSE+17] = 12
     s[OWNER+17] = 20
     s[REACH+17] = 2
@@ -26,7 +26,7 @@ test "warning counts chain delay, stops at cover and clears expired marks" {
     let s = fixture()
     start_pair(mut s,1,0)
     s[YOU] = 47
-    s[YOU+1] = 47
+    s[YOU + PREVIOUS_CELL] = 47
     for p in [16u64,18] {
         s[OWNER+p] = 8
         s[FUSE+p] = WICK

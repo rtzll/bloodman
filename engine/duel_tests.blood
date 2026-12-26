@@ -9,7 +9,7 @@ test "a blast stops at the first box and spares the player around the corner" {
     for _ in 0..9 { advance(mut s,0,0) }
     advance(mut s,3,0)
     for _ in 0..130 { advance(mut s,0,0) }
-    assert s[YOU+3]==1
+    assert s[YOU + ALIVE]==1
     assert s[SCORE]==10
     assert s[FIRE+19]>0 && s[FIRE+20]==0
 }
@@ -21,7 +21,7 @@ test "the chain forecast agrees with the blast, even against index order" {
     s[YOU] = 17
     plant(mut s,YOU)
     s[CPU] = 19
-    s[CPU+7] = 0
+    s[CPU + COOLDOWN] = 0
     plant(mut s,CPU)
     s[FUSE+19] = 2
     let danger = [0i32; 165]
@@ -39,15 +39,15 @@ test "a single hit ends the duel and freezes its state" {
     reset(mut s,11)
     advance(mut s,0,1)
     for _ in 0..165 { advance(mut s,0,0) }
-    assert s[YOU+3]==0 && s[RESULT]==2 && s[TICK]==133
+    assert s[YOU + ALIVE]==0 && s[RESULT]==2 && s[TICK]==133
 }
 
 test "the rival plants, escapes and opens its spawn" {
     let s = fixture()
     reset(mut s,0)
     for _ in 0..260 { advance(mut s,0,0) }
-    assert s[CPU+8]>0
-    assert s[CPU+3]==1
+    assert s[CPU + LAST_PLANT]>0
+    assert s[CPU + ALIVE]==1
     assert s[TILE+145]==0 || s[TILE+103]==0 || s[TILE+132]==0
 }
 
@@ -61,15 +61,15 @@ test "the center prize powers exactly one shot, and only two can be active" {
     reset(mut s,1)
     s[YOU] = 82
     touch(mut s,YOU)
-    assert s[YOU+6]==1 && s[SCORE]==25 && s[DROP+82]==0
+    assert s[YOU + CHARGED]==1 && s[SCORE]==25 && s[DROP+82]==0
     plant(mut s,YOU)
-    assert s[REACH+82]==4 && s[YOU+6]==0
+    assert s[REACH+82]==4 && s[YOU + CHARGED]==0
     s[YOU] = 81
-    s[YOU+7] = 0
+    s[YOU + COOLDOWN] = 0
     plant(mut s,YOU)
     assert s[REACH+81]==2
     s[YOU] = 83
-    s[YOU+7] = 0
+    s[YOU + COOLDOWN] = 0
     plant(mut s,YOU)
     assert s[FUSE+83]==0
 }
@@ -101,13 +101,13 @@ test "the third slot lasts the duel and a fourth drop is refused" {
     touch(mut s,YOU)
     for p in [16i32,17,18,33] {
         s[YOU] = p
-        s[YOU+7] = 0
+        s[YOU + COOLDOWN] = 0
         plant(mut s,YOU)
     }
-    assert s[YOU+9]==3 && s[SCORE]==25
+    assert s[YOU + CAPACITY]==3 && s[SCORE]==25
     assert s[FUSE+16]>0 && s[FUSE+17]>0 && s[FUSE+18]>0 && s[FUSE+33]==0
     reset(mut s,1)
-    assert s[YOU+9]==2 && s[YOU+4]==0
+    assert s[YOU + CAPACITY]==2 && s[YOU + CAN_KICK]==0
 }
 
 test "kick slides a rival drop until cover and keeps its fuse, owner and reach" {
@@ -122,7 +122,7 @@ test "kick slides a rival drop until cover and keeps its fuse, owner and reach" 
     s[DROP+16] = KICK
     advance(mut s,2,0)
     assert s[YOU]==17 && s[FUSE+17]==0 && s[FUSE+18]==78
-    assert s[YOU+10]==17 && s[YOU+4]==1
+    assert s[YOU + LAST_KICK]==17 && s[YOU + CAN_KICK]==1
     for _ in 0..8 { advance(mut s,0,0) }
     assert s[FUSE+19]==70 && s[DIR+19]==0 && s[TILE+20]==2
     assert s[OWNER+19]==CPU.to_i32() && s[REACH+19]==4
@@ -131,7 +131,7 @@ test "kick slides a rival drop until cover and keeps its fuse, owner and reach" 
 test "a kick cannot push a drop through a player, another drop or masonry" {
     let s = fixture()
     reset(mut s,1)
-    s[YOU+4] = 1
+    s[YOU + CAN_KICK] = 1
     s[FUSE+17] = 90
     s[CPU] = 18
     walk(mut s,YOU,2)
@@ -157,7 +157,7 @@ test "fire catches a moving drop and ignites a chain" {
     s[FUSE+34] = 80
     s[TILE+34] = 0
     s[REACH+34] = 2
-    s[YOU+4] = 1
+    s[YOU + CAN_KICK] = 1
     advance(mut s,2,0)
     for _ in 0..4 { advance(mut s,0,0) }
     assert s[DIR+19]==0 && s[FUSE+19]==0 && s[FIRE+19]==FLAME
@@ -168,7 +168,7 @@ test "fire catches a moving drop and ignites a chain" {
 test "the rival can return a drop along an open lane" {
     let s = fixture()
     reset(mut s,1)
-    s[CPU+4] = 1
+    s[CPU + CAN_KICK] = 1
     s[CPU] = 19
     s[TILE+19] = 0
     s[FUSE+18] = 100
@@ -190,11 +190,11 @@ test "the last crate starts a five second warning, then the outside closes" {
     advance(mut s,0,0)
     assert s[PULSE]==1
     s[CPU] = 82
-    s[CPU+7] = 900
+    s[CPU + COOLDOWN] = 900
     for _ in 0..298 { advance(mut s,0,0) }
     assert s[PULSE]==299 && s[RESULT]==0
     advance(mut s,0,0)
-    assert s[RESULT]==2 && s[YOU+3]==0
+    assert s[RESULT]==2 && s[YOU + ALIVE]==0
 }
 
 test "overtime also starts with cover at one minute and closes the last lane" {
@@ -223,7 +223,7 @@ test "a held turn rounds one pillar, but never continues on release or into fire
     assert steer(s,3,2)==3
     s[FIRE+18] = 0
     s[FUSE+18] = 20
-    s[YOU+4] = 1
+    s[YOU + CAN_KICK] = 1
     assert steer(s,3,2)==3
     s[YOU] = 18
     assert steer(s,3,2)==3

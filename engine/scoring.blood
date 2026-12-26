@@ -33,7 +33,7 @@ priv fn close_call(mut s: [i32], before: u64) {
         s[LEFT_AT] = s[TICK]
     }
     let p = s[LEFT_CELL].to_u64()
-    if s[YOU+3]>0 && p!=0 && s[TICK]-s[LEFT_AT]<4 && s[FIRE+p]==FLAME && s[SOURCE+p]==CPU.to_i32() {
+    if s[YOU + ALIVE]>0 && p!=0 && s[TICK]-s[LEFT_AT]<4 && s[FIRE+p]==FLAME && s[SOURCE+p]==CPU.to_i32() {
         let _ = bonus(mut s,CLOSE)
     }
 }

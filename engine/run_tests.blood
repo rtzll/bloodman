@@ -35,8 +35,8 @@ test "only cleared arenas carry points and the fourth win completes the run" {
             let stage = s[NEXT_ARENA]
             let points = s[BANKED]
             start_arena(mut s,1,stage,points)
-            assert s[ARENA]==arena && s[SCORE]==bank && s[YOU+4]==0
-            s[YOU+4] = 1
+            assert s[ARENA]==arena && s[SCORE]==bank && s[YOU + CAN_KICK]==0
+            s[YOU + CAN_KICK] = 1
             s[SCORE] += 25
             if result!=1 { s[FIRE+16] = 5 }
             if result!=2 {

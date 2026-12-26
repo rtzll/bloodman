@@ -2,10 +2,10 @@ namespace bloodman
 
 priv fn incoming(mut s: [i32]) {
     for p: u64 in 16..23 { s[TILE+p] = 0 }
-    s[YOU+4] = 1
+    s[YOU + CAN_KICK] = 1
     s[CPU] = 21
-    s[CPU+1] = 21
-    s[CPU+4] = 1
+    s[CPU + PREVIOUS_CELL] = 21
+    s[CPU + CAN_KICK] = 1
     s[FUSE+17] = 80
     s[REACH+17] = 4
     s[DIR+17] = 4
@@ -36,7 +36,7 @@ test "no kick, sideways dodge, locked link, blocked return and legacy games cann
         let s = fixture()
         start_arena(mut s,1,VEIN,0)
         incoming(mut s)
-        if case==0 { s[YOU+4] = 0 }
+        if case==0 { s[YOU + CAN_KICK] = 0 }
         if case==2 { s[LINK+17] = 2 }
         if case==3 { s[TILE+18] = 2 }
         if case==4 { s[RECORDING] = 3 }

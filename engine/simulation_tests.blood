@@ -24,7 +24,7 @@ test "generated moves preserve the board and drop limits" (seed: u64, mut t: std
                     if s[OWNER+p]==a.to_i32() { count += 1 }
                 } else { assert s[DIR+p]==0 }
             }
-            assert count<=s[a+9]
+            assert count<=s[a + CAPACITY]
         }
         if s[RESULT]!=0 {
             let tick = s[TICK]

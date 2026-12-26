@@ -8,7 +8,7 @@ priv const PAIR: u64 = 39
 pub fn start_pair(mut s: [i32], seed: i32, arena: i32) {
     start_arena(mut s,seed,arena,0)
     s[PAIR] = 1
-    s[CPU+7] = 0
+    s[CPU + COOLDOWN] = 0
 }
 
 @export("duel_turn")
@@ -21,7 +21,7 @@ priv fn command(cmd: i32) -> i32 {
 }
 
 priv fn can_plant(s: [i32], a: u64, cmd: i32) -> bool {
-    cmd>=8 && s[a+7]==0 && available(s,a)
+    cmd>=8 && s[a + COOLDOWN]==0 && available(s,a)
 }
 
 @export("duel_step_pair")

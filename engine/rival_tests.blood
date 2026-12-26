@@ -33,10 +33,10 @@ test "Trickster aims upstream where a standing shot would miss" {
 test "Hunter cuts off a committed turn until the exit closes" {
     let s = fixture()
     start_arena(mut s,1,CLOT,0)
-    s[YOU+1] = 16
+    s[YOU + PREVIOUS_CELL] = 16
     s[YOU] = 17
-    s[YOU+2] = 9
-    s[YOU+5] = 2
+    s[YOU + MOVE_TICKS] = 9
+    s[YOU + FACING] = 2
     assert foot(s,YOU)==16 && ahead(s)==18 && ambush(s,33,16)
     s[TILE+18] = 2
     assert !ambush(s,33,16)
@@ -46,14 +46,14 @@ test "Executioner links a second shot and turns out of its path" {
     let s = fixture()
     start_arena(mut s,1,SYSTOLE,0)
     s[CPU] = 18
-    s[CPU+1] = 18
-    s[CPU+7] = 0
+    s[CPU + PREVIOUS_CELL] = 18
+    s[CPU + COOLDOWN] = 0
     s[FUSE+17] = 115
     s[OWNER+17] = 20
     s[REACH+17] = 2
     for p: u64 in 46..50 { s[TILE+p] = 0 }
     think(mut s)
-    assert s[FUSE+18]==WICK && s[CPU]==33 && s[CPU+7]==15
+    assert s[FUSE+18]==WICK && s[CPU]==33 && s[CPU + COOLDOWN]==15
     s[RECORDING] = 1
     assert personality(s) is .Classic && rival_delay(s) == 86
 }
