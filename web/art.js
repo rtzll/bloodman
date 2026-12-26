@@ -490,6 +490,7 @@ function draw(t) {
     reduce.matches ? 0 : t,
     (reduce.matches && s[0] % 5 === 0) || (!!s[2] && !fragments[0].length && !fragments[1].length),
   )
+  if (finale && sinceHit() >= 0.4) return pulseHeart(sinceHit())
   board.clearRect(0, 0, W, H)
   board.save()
   if (shake) board.translate(sin(s[0] * 13) * shake, cos(s[0] * 8) * shake)

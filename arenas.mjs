@@ -12,8 +12,11 @@ try {
     window.finishHold = () => {
       if (mode !== 'ending') throw Error('duel did not end')
       const frozen = s.slice()
-      for (let j = 0; j < 11 && mode === 'ending'; j++) {
+      const campaign = !reduce.matches && practice < 0 && !replayInput && !s[39] && s[2] === 1 && s[5] === 3
+      if (!!finale !== campaign || $('skip').hidden === campaign) throw Error('unexpected finale')
+      for (let j = 0; j < (campaign ? 44 : 11) && mode === 'ending'; j++) {
         loop(last + 110)
+        if (campaign && j === 14 && !(finale?.ink.length > 3000)) throw Error('missing heart print')
         if (j === 2 && !reduce.matches) {
           for (const id of [0, 1]) {
             if (s[2] !== id + 1 && fragments[id].length < 200) throw Error('missing knockout ink')
@@ -21,6 +24,8 @@ try {
         }
       }
       if (!s.every((v, i) => v === frozen[i])) throw Error('ending changed the simulation')
+      if (finale || $('rail').style.opacity || lives[0].children[1].style.transform)
+        throw Error('stale finale')
     }
   })
   // Exercise sharing on a web origin, with all requests fulfilled locally.
@@ -220,6 +225,34 @@ try {
   assert.deepEqual(await finish(), ['over', 1, 3, 500, 0, 0])
   assert.match(await p.textContent('#message'), /Final arena cleared/)
   assert.deepEqual(await stored(), { arena: 0, score: 0 })
+  for (const skip of ['Enter', 'board', 'skip', 'reduce']) {
+    await p.goto(url)
+    if (skip === 'reduce') await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.evaluate(() => {
+      loadRound(newRound(1, 3, 750), false)
+      start(true)
+      s[FIRE + 148] = 5
+      s[SOURCE + 148] = YOU
+      advance()
+      if (reduce.matches) return finishHold()
+      for (let i = 0; i < 38; i++) loop(last + 110)
+      if (!finale.life.style.transform) throw Error('heart never left the board')
+    })
+    if (skip === 'Enter') await p.keyboard.press('Enter')
+    else if (skip !== 'reduce') await p.dispatchEvent('#' + skip, 'click')
+    assert.deepEqual(await state(), ['over', 3, 1000])
+    assert.equal(await p.textContent('#message h2'), 'Run complete')
+    const cleanup = await p.evaluate(() => [
+      !!finale,
+      $('rail').style.opacity,
+      lives[0].children[1].style.transform,
+      music.size,
+    ])
+    assert.deepEqual(cleanup.slice(0, 3), [false, '', ''], skip)
+    if (skip !== 'reduce') assert.equal(cleanup[3], 0, skip)
+    assert.deepEqual(await stored(), { arena: 0, score: 0 })
+  }
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
   // Existing arena-only saves and three-round recordings still load.
   await p.evaluate(() => {
     localStorage.bloodmanArena = '2'
@@ -289,7 +322,7 @@ try {
   // heartbeat advances under pressure and the final phrase resolves.
   await p.goto(url + '&audio')
   const mix = await p.evaluate(async () => {
-    setup(new OfflineAudioContext(2, 48000 * 7, 48000))
+    setup(new OfflineAudioContext(2, 48000 * 10, 48000))
     const motifs = []
     const emit = play
     play = (...args) => {
@@ -321,6 +354,8 @@ try {
     mixOffset = 4
     s[5] = 3
     tuneArena()
+    s[2] = 1
+    beginFinale()
     outcome(1)
     const result = await audio.startRendering()
     const energy = (channel, from, to) =>
@@ -334,13 +369,17 @@ try {
       urgent,
       right: energy(1, 0, 2.7),
       left: energy(0, 0, 2.7),
-      final: energy(0, 5.6, 6.1),
+      pulses: downbeats.map((at) => energy(0, 4 + at, 4.18 + at)),
+      final: energy(0, 8.46, 8.92),
       finite: [0, 1].every((c) => result.getChannelData(c).every(Number.isFinite)),
     }
   })
   assert.equal(mix.calls, 4)
   assert.deepEqual([mix.calm, mix.urgent], [42, 72])
-  assert(mix.finite && mix.right > mix.left && mix.left > 0 && mix.final > 1, JSON.stringify(mix))
+  assert(
+    mix.finite && mix.right > mix.left && mix.left > 0 && mix.final > 1 && mix.pulses.every((v) => v > 1),
+    JSON.stringify(mix),
+  )
   assert.deepEqual(errors, [])
   console.log(count, 'one-win arenas, scores, retries, saved progression and shared replays passed')
 } finally {

@@ -94,6 +94,7 @@ function controls() {
   $('touch').inert = !!replayInput || !['ready', 'intro', 'staged', 'running'].includes(mode)
 }
 function change(next) {
+  if (finale && next !== 'ending') clearFinale()
   if (next === 'intro') sizeFaceOff(true)
   if (mode === 'intro' && next !== mode) {
     sizeFaceOff(false)
@@ -130,7 +131,7 @@ function change(next) {
     const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[2]]
     const highlight = s[6] & 1 ? 'Return' : s[6] & 2 ? 'Chain ×3' : s[6] & 4 ? 'Close call' : ''
     const [name, detail] = arenas[checkpoint.arena]
-    const finish = practice > 0 ? 'Final arena cleared.' : 'All four arenas cleared.'
+    const finish = practice >= 0 ? 'Final arena cleared.' : 'All four arenas cleared · ' + s[1] + ' pts'
     const note = complete ? finish : won ? name + ' · ' + detail : ''
     $('message').innerHTML =
       '<div class="round-label">' +
@@ -409,6 +410,7 @@ function advance() {
     }
     change('ending')
     ended = clock
+    beginFinale()
     outcome(s[2])
   }
 }
@@ -435,9 +437,11 @@ function loop(now) {
     dirty = true
   } else if (mode === 'ending') {
     clock += dt
+    // Let the score keep time across a slow frame on a phone.
+    if (finale?.audioStart != null) clock = max(clock, ended + audio.currentTime - finale.audioStart)
     dirty = true
     shake *= Math.exp(-20 * dt)
-    if (sinceHit() >= (reduce.matches ? 0.36 : 1))
+    if (sinceHit() >= (reduce.matches ? 0.36 : finale ? finaleLength : 1))
       change(replayInput && recording !== saved.at(-1) ? 'round' : 'over')
   } else if (mode === 'round' && replayInput && !document.hidden) {
     clock += dt
@@ -456,7 +460,7 @@ function loop(now) {
 for (const [id, run] of Object.entries({
   home: returnToStart,
   start,
-  skip: start,
+  skip: () => (finale ? change('over') : start()),
   go: primary,
   watch,
   copy: copyReplay,
@@ -465,6 +469,7 @@ for (const [id, run] of Object.entries({
   again: restart,
   sound: mute,
   board: () => {
+    if (finale) return change('over')
     if (mode === 'ready' || mode === 'intro') start()
   },
 })) {
@@ -486,6 +491,7 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   if (e.repeat) return
   if (e.code !== 'KeyM') unlock()
+  if (finale && ['Enter', 'Space', 'Escape'].includes(e.code)) return change('over')
   if (keys[e.code]) press(e.code, keys[e.code])
   else if (e.code === 'Space') plant()
   else if (e.code === 'KeyV') watch()

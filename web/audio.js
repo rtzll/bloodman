@@ -340,19 +340,32 @@ function outcome(result) {
   }
   const delay = reduce.matches ? 0.2 : 0.75
   if (!s[39] && result === 1 && s[5] === 3) {
+    if (finale) {
+      cutPhrase()
+      note(BRUSH, -0.3, 0.44, 0.54, 0.53)
+      note(LIFT, 0.24, 0.68, 0.72, 0.96)
+    }
     // Resolve the four rival calls in order, then bring back the opening
     // fifth in both channels. A restart cuts the coda immediately.
     for (const [i, call] of calls.entries()) {
       const pan = (i - 1.5) * 0.32
-      const at = delay + i * 0.214
+      const at = finale ? downbeats[i] : delay + i * 0.214
+      if (finale) {
+        note(BEAT, -0.05, 0.9 + i * 0.025, 0.86, at)
+        note(BEAT, 0.05, 1.14, 0.5, at + 0.16)
+      }
       note(GLASS, pan, call[0], 0.57, at)
-      note(GLASS, pan, call.at(-1), 0.49, at + 0.09)
+      note(GLASS, pan, call.at(-1), 0.49, at + (finale ? 0.16 : 0.09))
       note([PIN, WET, BRUSH, BEAT][i], pan, 1, 0.46, at)
     }
+    const resolve = finale ? resolveAt : delay + 0.85
     for (const [j, key] of [0.5, 0.74915, 1, 1.4983, 2].entries())
-      note(GLASS, (j - 2) * 0.23, key, 0.62 - j * 0.065, delay + 0.85 + j * 0.058)
-    note(BEAT, 0, 0.91, 0.62, delay + 0.85)
-    note(SPRAY, 0, 0.72, 0.2, delay + 0.88)
+      note(GLASS, (j - 2) * 0.23, key, 0.62 - j * 0.065, resolve + j * 0.058)
+    if (finale) {
+      note(PIN, -0.6, 1.25, 0.75, landAt)
+      note(GLASS, -0.45, 1, 0.54, landAt)
+    } else note(BEAT, 0, 0.91, 0.62, resolve)
+    note(SPRAY, 0, 0.72, 0.2, resolve + 0.03)
     return
   }
   const notes = result === 1 ? [1, 1.1892, 1.4983, 2] : result === 2 ? [0.75, 0.5946, 0.5] : [1, 0.75]

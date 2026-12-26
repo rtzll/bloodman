@@ -25,7 +25,7 @@ const page = read('web/page.html')
       read('web/steering.mjs').replace(/^export /gm, ''),
       'const binary="' + data('web/duel.wasm') + '";',
       'const foley="' + data('assets/foley.pcm') + '";',
-      ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'intro', 'touch', 'game'].map((name) => read('web/' + name + '.js')),
+      ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map((name) => read('web/' + name + '.js')),
     ].join('\n'),
   )
 writeFileSync('index.html', page)

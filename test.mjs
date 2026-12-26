@@ -13,7 +13,7 @@ const tick = (move = 0, bomb = 0) => w.duel_step(ptr, s.length, move, bomb)
 const page = readFileSync('index.html', 'utf8')
 assert(page.includes(bytes.toString('base64')))
 assert(page.includes('data:image/svg+xml;base64,' + readFileSync('web/favicon.svg').toString('base64')))
-for (let file of ['art', 'effects', 'hud', 'audio', 'arenas', 'finish', 'intro', 'game'])
+for (let file of ['art', 'effects', 'hud', 'audio', 'arenas', 'finish', 'finale', 'intro', 'game'])
   assert(page.includes(readFileSync('web/' + file + '.js', 'utf8')))
 assert(!page.includes('<script src='))
 for (const notice of [

@@ -19,6 +19,7 @@ Download [index.html](index.html) with **Download raw file** and open it in a br
 | Move | Arrows or WASD | Drag the stick or tap an arrow |
 | Plant a drop | Space | Plant |
 | Start or continue | Enter | Play or the highlighted button |
+| Skip the intro or solo finale | Enter | Skip or tap the board |
 | Pause | P or Esc | Pause |
 | Back to start after a result | Esc | House beside the speaker |
 | Sound | M | Speaker |
