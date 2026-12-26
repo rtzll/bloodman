@@ -50,7 +50,7 @@ function tuneArena() {
     [1.6, 4600],
     [0.83, 1200],
     [1.84, 2250],
-  ][s[5]]
+  ][s[Slot.ARENA]]
   room.gain.setTargetAtTime(gain, now, 0.014)
   room.tone.frequency.setTargetAtTime(hz, now, 0.014)
   for (const [param, value] of [
@@ -167,7 +167,7 @@ function note(kind: number, pan: number, rate: number, level: number, when: numb
 }
 function entrance(id: number) {
   const pan = id ? 0.46 : -0.46
-  const melody = id ? calls[s[5]] : [0.5, 0.74915]
+  const melody = id ? calls[s[Slot.ARENA]] : [0.5, 0.74915]
   const touch = vary(0.06)
   melody.forEach((v, i) => {
     const delay = 0.038 + i * (melody.length === 2 ? 0.126 : 0.084)
@@ -176,17 +176,17 @@ function entrance(id: number) {
   })
 }
 function heartbeat() {
-  if (s[2] || !audio || !soundOn) return
+  if (s[Slot.RESULT] || !audio || !soundOn) return
   // The closing lanes and Systole floor share a one-second downbeat.
   // Between warnings a nearby fuse can bring the next pulse forward.
-  const fixed = s[PULSE] || s[SQUEEZE] || s[5] === 3
+  const fixed = s[PULSE] || s[SQUEEZE] || s[Slot.ARENA] === 3
   const alarm = s[PULSE] || s[SQUEEZE] > 0
   const danger = poses[friend?.seat ?? 0].danger
-  const age = s[0] - heartbeatAt
+  const age = s[Slot.TICK] - heartbeatAt
   if (fixed) {
-    if ((s[PULSE] ? s[PULSE] - 1 : s[0]) % 60 !== 0) return
-  } else if (age < 84 - 54 * danger || s[0] < 42) return
-  heartbeatAt = s[0]
+    if ((s[PULSE] ? s[PULSE] - 1 : s[Slot.TICK]) % 60 !== 0) return
+  } else if (age < 84 - 54 * danger || s[Slot.TICK] < 42) return
+  heartbeatAt = s[Slot.TICK]
   const level = (alarm ? 0.36 : fixed ? 0.19 : 0.088) + 0.21 * danger
   const pitch = vary(0.022)
   play(BEAT, -0.05, pitch, level)
@@ -255,7 +255,7 @@ function footstep(a: number, previousHeading: number) {
   const id = +(a === CPU)
   const p = s[a],
     pan = (X(p) / W - 0.5) * 1.3,
-    turn = s[a + 5] !== previousHeading
+    turn = s[a + Actor.FACING] !== previousHeading
   const foot = walks[id]++ % 6
   const level = (id ? 0.29 : 0.6) * (turn ? 1.19 : foot % 2 ? 0.76 : 1) * vary(0.11)
   const rate = (id ? 1.23 : 0.86) * (foot % 2 ? 0.94 : 1.04) * vary(0.07)
@@ -330,7 +330,7 @@ function fracture(p: number, pan: number, i: number) {
   const rate = [1, 1.1892, 1.4983, 2][i % 4] * vary(0.017)
   play(TOOTH, pan, rate * 0.7, 1.17, 0.014 + i * 0.012)
   play(BRUSH, pan, 0.75 * rate, 0.76, 0.036 + i * 0.015)
-  if ([YOU, BACK].includes(s[SOURCE + p]) && (s[5] !== 2 || !old[ZONE + p]))
+  if ([YOU, BACK].includes(s[SOURCE + p]) && (s[Slot.ARENA] !== 2 || !old[ZONE + p]))
     play(GLASS, pan, rate, i < 3 ? 0.43 : 0.19, 0.072 + i * 0.046)
 }
 function outcome(result: number) {
@@ -345,7 +345,7 @@ function outcome(result: number) {
     play(SPRAY, 0, 0.77, 0.53, 0.19)
   }
   const delay = reduce.matches ? 0.2 : 0.75
-  if (!s[39] && result === 1 && s[5] === 3) {
+  if (!s[Slot.PAIR] && result === 1 && s[Slot.ARENA] === 3) {
     if (finale) {
       cutPhrase()
       note(BRUSH, -0.3, 0.44, 0.54, 0.53)

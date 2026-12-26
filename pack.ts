@@ -39,7 +39,7 @@ export function script(name: string) {
 }
 
 function libraries(online: boolean) {
-  const sources = ['replay', 'steering']
+  const sources = ['snapshot', 'replay', 'steering']
   if (online) sources.push('pair', 'session', 'hosted')
   const result = buildSync({
     stdin: {
@@ -83,7 +83,7 @@ export function gamePage(online = false) {
       [
         'const rules="' + rules + '";',
         libraries(online),
-        'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
+        'const {Platform,Slot,Actor,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,loadQR} = Bloodman;' : '',
         'const foley=' + JSON.stringify(packFoley()) + ';',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(

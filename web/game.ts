@@ -24,7 +24,7 @@ soundOn = Platform.load('bloodmanSound') !== 'off'
 let friend: FriendSession | null = null
 const controlled = () => (friend?.seat === 1 ? CPU : YOU)
 function playerLabel(id: number) {
-  if (!s[39]) return id ? 'CPU' : 'You'
+  if (!s[Slot.PAIR]) return id ? 'CPU' : 'You'
   if (friend) return id === friend.seat ? 'You' : 'Friend'
   return id ? 'White' : 'Red'
 }
@@ -50,14 +50,14 @@ $('copy').hidden = !shareable
 const seedParam = new URL(location.href).searchParams.get('seed')
 const digits = (n: number) => String(min(999999, max(0, round(n)))).padStart(6, '0')
 function update() {
-  if (!replayInput && s[1] > best) {
-    best = s[1]
+  if (!replayInput && s[Slot.SCORE] > best) {
+    best = s[Slot.SCORE]
     Platform.save('bloodmanBest', String(best))
   }
-  display($('score'), s[1])
+  display($('score'), s[Slot.SCORE])
   display($('best'), best)
   loadout()
-  $('status').classList.toggle('charged', !!s[controlled() + 6])
+  $('status').classList.toggle('charged', !!s[controlled() + Actor.CHARGED])
   supply()
 }
 function clear(keepDirections = false) {
@@ -112,24 +112,25 @@ function change(next: GameMode) {
   $('status').hidden = mode !== 'running'
   $('skip').hidden = mode !== 'intro'
   if (mode === 'paused') {
-    const [stage, detail] = arenas[s[5]]
-    const oldClot = s[5] === 2 && [1, 2].includes(s[RECORDING])
+    const [stage, detail] = arenas[s[Slot.ARENA]]
+    const oldClot = s[Slot.ARENA] === 2 && [1, 2].includes(s[RECORDING])
     $('message').innerHTML =
       '<h2>Paused</h2>' + stage + ' · ' + (oldClot ? 'Broken crates grow back in 10 s.' : detail)
     $('go').textContent = 'Resume'
   }
-  if ((mode === 'over' || mode === 'round') && !s[39]) {
-    const won = !replayInput && s[2] === 1
-    const complete = won && s[5] === arenas.length - 1
-    const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[2]]
-    const highlight = s[6] & 1 ? 'Return' : s[6] & 2 ? 'Chain ×3' : s[6] & 4 ? 'Close call' : ''
+  if ((mode === 'over' || mode === 'round') && !s[Slot.PAIR]) {
+    const won = !replayInput && s[Slot.RESULT] === 1
+    const complete = won && s[Slot.ARENA] === arenas.length - 1
+    const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[Slot.RESULT]]
+    const bonuses = s[Slot.BONUSES]
+    const highlight = bonuses & 1 ? 'Return' : bonuses & 2 ? 'Chain ×3' : bonuses & 4 ? 'Close call' : ''
     const [name, detail] = arenas[checkpoint.arena]
-    const finish = practice >= 0 ? 'Final arena cleared.' : 'All four arenas cleared · ' + s[1] + ' pts'
+    const finish = practice >= 0 ? 'Final arena cleared.' : 'All four arenas cleared · ' + s[Slot.SCORE] + ' pts'
     const note = complete ? finish : won ? name + ' · ' + detail : ''
     $('message').innerHTML =
       '<div class="round-label">' +
       (replayInput ? 'Replay · ' : '') +
-      arenas[s[5]][0] +
+      arenas[s[Slot.ARENA]][0] +
       (highlight ? ' · ' + highlight : '') +
       '</div><h2>' +
       title +
@@ -159,11 +160,11 @@ function change(next: GameMode) {
     $('go').textContent = previous === 'running' ? 'Resume' : 'Back'
   }
   if (mode === 'over' && friend) friend.result()
-  else if (mode === 'over' && s[39]) {
-    const winner = ['', 'Red wins', 'White wins', 'Draw'][s[2]]
+  else if (mode === 'over' && s[Slot.PAIR]) {
+    const winner = ['', 'Red wins', 'White wins', 'Draw'][s[Slot.RESULT]]
     $('message').innerHTML =
       '<div class="round-label">' +
-      arenas[s[5]][0] +
+      arenas[s[Slot.ARENA]][0] +
       ' · Replay</div><h2>' +
       winner +
       '</h2>'
@@ -209,7 +210,7 @@ function loadRound(round: Round, watching = true) {
   if (round.pair || friend) w.duel_pair(ptr, s.length, round.seed, round.arena)
   else w.duel_start(ptr, s.length, round.seed, round.arena, round.startScore)
   s[RECORDING] = previousRules.get(round.originalRules ?? '') ?? 0
-  $('shell').classList.toggle('paired', !!s[39])
+  $('shell').classList.toggle('paired', !!s[Slot.PAIR])
   $('human').querySelector('b')!.textContent = playerLabel(0)
   const rival = playerLabel(1)
   $('rival').querySelector('b')!.textContent = rival
@@ -218,14 +219,14 @@ function loadRound(round: Round, watching = true) {
     'aria-label',
     'Bloodman. ' + playerLabel(0) + ' in red at top left. ' + playerLabel(1) + ' in white at bottom right.',
   )
-  $('stage-number').textContent = s[39]
+  $('stage-number').textContent = s[Slot.PAIR]
     ? friend
       ? friend.seat
         ? 'You · White'
         : 'You · Red'
       : 'Duel replay'
-    : 'Arena ' + (s[5] + 1) + '/' + arenas.length
-  $('stage-name').textContent = arenas[s[5]][0]
+    : 'Arena ' + (s[Slot.ARENA] + 1) + '/' + arenas.length
+  $('stage-name').textContent = arenas[s[Slot.ARENA]][0]
   smears.clearRect(0, 0, W, H)
   stains.fill(0)
   walks.fill(0)
@@ -257,8 +258,8 @@ function start(skip = false) {
   if (mode === 'over') reset()
   if (!['ready', 'paused'].includes(mode)) return
   unlock()
-  if (mode === 'ready' && !replayInput && introduced !== s[5]) {
-    introduced = s[5]
+  if (mode === 'ready' && !replayInput && introduced !== s[Slot.ARENA]) {
+    introduced = s[Slot.ARENA]
     if (!skip && !reduce.matches) {
       introTime = 0
       rendered = -99
@@ -305,7 +306,7 @@ function mute() {
 }
 function releaseDirection(key: string | number) {
   const a = controlled()
-  if (s[a + 2] && held.get(key) === s[a + 5]) releasedUntil = s[0] + 3
+  if (s[a + Actor.MOVE_TICKS] && held.get(key) === s[a + Actor.FACING]) releasedUntil = s[Slot.TICK] + 3
   held.delete(key)
 }
 function press(key: string | number, d: number) {
@@ -316,8 +317,8 @@ function press(key: string | number, d: number) {
   // the same one-step corner assist as overlapping them. Blood still
   // decides whether it is safe to carry the old heading through a turn.
   const a = controlled()
-  const forward = s[a + 5]
-  const rolling = s[a + 2] && (releasedUntil >= s[0] || [...held.values()].includes(forward))
+  const forward = s[a + Actor.FACING]
+  const rolling = s[a + Actor.MOVE_TICKS] && (releasedUntil >= s[Slot.TICK] || [...held.values()].includes(forward))
   slideTurn = held.get(key) || (rolling ? forward : 0)
   releasedUntil = -1
   held.delete(key)
@@ -343,46 +344,43 @@ function readControls(): [number, number, boolean | number] {
 }
 function usedControls(wanted: number, d: number, bomb: number | boolean) {
   const a = controlled()
-  if (s[a + 2] === 9) slideTurn = 0
-  if ((s[a + 2] === 9 && d === wanted) || --bufferTime <= 0) buffered = 0
-  if (bomb) planting = s[a + 7] === 11 ? 0 : planting - 1
+  if (s[a + Actor.MOVE_TICKS] === 9) slideTurn = 0
+  if ((s[a + Actor.MOVE_TICKS] === 9 && d === wanted) || --bufferTime <= 0) buffered = 0
+  if (bomb) planting = s[a + Actor.COOLDOWN] === 11 ? 0 : planting - 1
 }
 function feedback(heard?: Heard) {
   shake *= 0.77
   if (shake < 0.1) shake = 0
   events(old, heard)
   supply()
-  if (
-    old[1] !== s[1] ||
-    old[11] !== s[11] ||
-    old[23] !== s[23] ||
-    old[12] !== s[12] ||
-    old[14] !== s[14] ||
-    old[17] !== s[17] ||
-    old[26] !== s[26] ||
-    old[24] !== s[24] ||
-    old[29] !== s[29]
+  if (old[Slot.SCORE] !== s[Slot.SCORE] || statusChanged(YOU) || statusChanged(CPU)) update()
+}
+function statusChanged(a: number) {
+  return (
+    old[a + Actor.ALIVE] !== s[a + Actor.ALIVE] ||
+    old[a + Actor.CAN_KICK] !== s[a + Actor.CAN_KICK] ||
+    old[a + Actor.CHARGED] !== s[a + Actor.CHARGED] ||
+    old[a + Actor.CAPACITY] !== s[a + Actor.CAPACITY]
   )
-    update()
 }
 function advance() {
   if (friend) return friend.advance()
   old.set(s)
   if (recording.pair) {
     const [red, white] = recording.pair
-    w.duel_step_pair(ptr, s.length, parseInt(red[s[0]], 16), parseInt(white[s[0]], 16))
+    w.duel_step_pair(ptr, s.length, parseInt(red[s[Slot.TICK]], 16), parseInt(white[s[Slot.TICK]], 16))
   } else {
     let [wanted, d, bomb] = readControls()
-    if (replayInput) [d, bomb] = replayInput(s[0])
-    else recordInput(recording, s[0], d, bomb)
+    if (replayInput) [d, bomb] = replayInput(s[Slot.TICK])
+    else recordInput(recording, s[Slot.TICK], d, bomb)
     w.duel_step(ptr, s.length, d, +bomb)
     usedControls(wanted, d, bomb)
   }
   feedback()
   if (
     replayInput &&
-    (s[2] || s[0] >= recording.ticks) &&
-    (s[2] !== recording.result || s[0] !== recording.ticks || s[1] !== recording.score)
+    (s[Slot.RESULT] || s[Slot.TICK] >= recording.ticks) &&
+    (s[Slot.RESULT] !== recording.result || s[Slot.TICK] !== recording.ticks || s[Slot.SCORE] !== recording.score)
   ) {
     saved = null
     reset()
@@ -390,7 +388,7 @@ function advance() {
     $('message').textContent = 'Replay out of sync'
     return
   }
-  if (s[2]) {
+  if (s[Slot.RESULT]) {
     if (!replayInput) {
       finishRound(recording, s)
       finishArena()
@@ -399,7 +397,7 @@ function advance() {
     change('ending')
     ended = clock
     beginFinale()
-    outcome(s[2])
+    outcome(s[Slot.RESULT])
   }
 }
 function remember() {

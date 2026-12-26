@@ -13,15 +13,15 @@ function loadCheckpoint() {
 }
 let checkpoint = loadCheckpoint()
 function finishArena() {
-  if (s[2] !== 1) return
+  if (s[Slot.RESULT] !== 1) return
   // Blood retains the final score on the board and returns the next start separately.
-  checkpoint = { arena: s[31], score: s[32] }
+  checkpoint = { arena: s[Slot.NEXT_ARENA], score: s[Slot.BANKED] }
   if (practice < 0) Platform.save('bloodmanArena', JSON.stringify(checkpoint))
 }
 function drawArena(t: number) {
-  if (s[5] === 1) drawCurrent(t)
-  if (s[5] === 2 && !s[PULSE]) drawClot(t)
-  if (s[5] === 3 && !s[PULSE]) drawSystole(t)
+  if (s[Slot.ARENA] === 1) drawCurrent(t)
+  if (s[Slot.ARENA] === 2 && !s[PULSE]) drawClot(t)
+  if (s[Slot.ARENA] === 3 && !s[PULSE]) drawSystole(t)
 }
 // Flow is made from the same type atlas as the board. Leave a dark gap
 // around pillars and unopened crates. Chevrons also work with motion off.
@@ -100,7 +100,7 @@ function drawClot(t: number) {
 function drawSystole(t: number) {
   // A soft wave crosses the floor on each double beat. Only the
   // existing brackets at the perimeter signal a lethal boundary.
-  const phase = mode === 'ready' ? t : s[0] / 60
+  const phase = mode === 'ready' ? t : s[Slot.TICK] / 60
   for (const p of cells) {
     if (s[TILE + p] || edgeTime(p) <= 0) continue
     const x = X(p),

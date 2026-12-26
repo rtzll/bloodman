@@ -1,10 +1,10 @@
 // Blood stops on the deciding tick. The last blast, falling ink and
 // portraits keep their own short clock, including on replay and a draw.
 function sinceHit() {
-  return s[2] ? max(0, clock - ended) : 0
+  return s[Slot.RESULT] ? max(0, clock - ended) : 0
 }
 function inkTick() {
-  return s[0] + max(0, sinceHit() - 0.1) * 60
+  return s[Slot.TICK] + max(0, sinceHit() - 0.1) * 60
 }
 interface Fragment {
   x: number; y: number; dx: number; dy: number; glyph: number; paper: boolean
@@ -17,7 +17,7 @@ function shatter(id: number) {
   for (let k = 0; k < glyphs.length; k += 2) {
     if (!glyphs[k]) continue
     const code = glyphs[k] - 1
-    const seed = s[0] + 7 * k + id
+    const seed = s[Slot.TICK] + 7 * k + id
     const x = (k % 60) * 8 - 236
     const y = floor(k / 60) * 10 - 245
     const angle = Math.atan2(y, x) + noise(seed) - 0.5

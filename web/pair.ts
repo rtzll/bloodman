@@ -1,4 +1,5 @@
 import { maxTicks, packetPattern } from './commands.ts'
+import { Slot } from './snapshot.ts'
 
 // Round IDs on the wire keep increasing across series. A reconnect can
 // prepare the same round again, but only a matched pair of checksums scores.
@@ -57,7 +58,7 @@ export class PairTimeline {
     this.reconcile(false)
   }
   get tick() {
-    return this.confirmed[0]
+    return this.confirmed[Slot.TICK]
   }
   get local() {
     return this.tracks[this.seat]
@@ -66,7 +67,11 @@ export class PairTimeline {
     return this.tracks[1 - this.seat]
   }
   get canStep() {
-    return !this.confirmed[2] && this.local.length < this.tick + predictionLimit && this.local.length < maxTicks
+    return (
+      !this.confirmed[Slot.RESULT] &&
+      this.local.length < this.tick + predictionLimit &&
+      this.local.length < maxTicks
+    )
   }
   // Estimate the age of the newest command in ticks, excluding older
   // commands batched with it. An isolated outage should not set the pace.
@@ -103,8 +108,8 @@ export class PairTimeline {
     s.set(this.confirmed)
     const stop = Math.min(this.local.length, this.remote.length)
     const [red, white] = this.tracks
-    while (s[0] < stop && !s[2]) {
-      const t = s[0]
+    while (s[Slot.TICK] < stop && !s[Slot.RESULT]) {
+      const t = s[Slot.TICK]
       this.step(parseInt(red[t], 16), parseInt(white[t], 16))
       if (emit) this.effect(this.confirmed)
       this.confirmed.set(s)
@@ -113,13 +118,13 @@ export class PairTimeline {
     // unconfirmed KO. A late command replaces the prediction on the next pass.
     const held = parseInt(this.remote.at(-1) || '0', 16) & 7
     const until = this.tick + this.horizon
-    while (s[0] < this.local.length && !s[2]) {
+    while (s[Slot.TICK] < this.local.length && !s[Slot.RESULT]) {
       this.scratch.set(s)
-      const cmd = parseInt(this.local[s[0]], 16)
-      const rival = s[0] < until ? held : 0
+      const cmd = parseInt(this.local[s[Slot.TICK]], 16)
+      const rival = s[Slot.TICK] < until ? held : 0
       if (this.seat === 0) this.step(cmd, rival)
       else this.step(rival, cmd)
-      if (s[2]) {
+      if (s[Slot.RESULT]) {
         s.set(this.scratch)
         break
       }

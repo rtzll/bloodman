@@ -1,12 +1,13 @@
 import * as S from 'effect/Schema'
 import * as Result from 'effect/Result'
 import { commands, maxTicks, trackPattern } from './commands.ts'
+import { Slot } from './snapshot.ts'
 
+export { stateWords } from './snapshot.ts'
 export { maxTicks }
 
 // Inputs are the commands received by Blood on each simulation tick.
 // Only transitions are recorded. Pauses, rendering and audio are outside the clock.
-export const stateWords = 2420
 export interface Round {
   seed: number
   arena: number
@@ -35,9 +36,9 @@ export function playback(round: Round) {
   }
 }
 export function finishRound(round: Round, s: Int32Array) {
-  round.ticks = s[0]
-  round.score = s[1]
-  round.result = s[2]
+  round.ticks = s[Slot.TICK]
+  round.score = s[Slot.SCORE]
+  round.result = s[Slot.RESULT]
 }
 // Use the original build ID when copying a replay from a previous game.
 export const previousRules = new Map([

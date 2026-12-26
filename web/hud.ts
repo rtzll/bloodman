@@ -162,9 +162,9 @@ for (const e of lives) e.innerHTML = pixels(icons.extra) + pixels(icons.heart) +
 function loadout() {
   lives.forEach((e, i) => {
     const a = i ? CPU : YOU
-    const extra = s[a + 9] === 3,
-      alive = s[a + 3],
-      kick = s[a + 4]
+    const extra = s[a + Actor.CAPACITY] === 3,
+      alive = s[a + Actor.ALIVE],
+      kick = s[a + Actor.CAN_KICK]
     e.setAttribute(
       'aria-label',
       (alive ? '1 heart' : 'Out') + (extra ? ', third drop' : '') + (kick ? ', kick' : ''),
@@ -196,12 +196,12 @@ function supply() {
   const a = controlled()
   let active = 0
   for (const p of cells) if (s[FUSE + p] && s[OWNER + p] === a) active++
-  const count = s[a + 9] - active
+  const count = s[a + Actor.CAPACITY] - active
   const seconds = s[PULSE]
     ? Math.ceil((INTERVAL - (s[PULSE] % INTERVAL)) / 60)
     : Math.ceil(abs(s[SQUEEZE]) / 60)
   const warning = (s[SQUEEZE] < 0 ? 'Reopens' : 'Move in') + ' · ' + seconds
-  const next = [count, active, s[a + 6], s[a + 4], warning].join('-')
+  const next = [count, active, s[a + Actor.CHARGED], s[a + Actor.CAN_KICK], warning].join('-')
   if (next === charges) return
   charges = next
   $('status').innerHTML =
@@ -209,14 +209,14 @@ function supply() {
     pixels(icons.drop).repeat(count) +
     pixels(icons.drop, 'empty').repeat(active) +
     '</div>' +
-    (s[a + 6] ? '<span>2× range</span>' : '') +
-    (seconds ? '<span class="pulse">' + warning + '</span>' : s[a + 4] ? '<span>Kick</span>' : '')
+    (s[a + Actor.CHARGED] ? '<span>2× range</span>' : '') +
+    (seconds ? '<span class="pulse">' + warning + '</span>' : s[a + Actor.CAN_KICK] ? '<span>Kick</span>' : '')
   $('status').setAttribute(
     'aria-label',
     count +
       ' drops available' +
-      (s[a + 6] ? ', double range' : '') +
-      (s[a + 4] ? ', kick' : '') +
+      (s[a + Actor.CHARGED] ? ', double range' : '') +
+      (s[a + Actor.CAN_KICK] ? ', kick' : '') +
       (seconds ? ', ' + warning : ''),
   )
 }

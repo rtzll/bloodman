@@ -18,8 +18,8 @@ function playFinale(duration: number, draw: (time: number) => void, cleanup: () 
   $('skip').hidden = false
 }
 function beginFinale() {
-  if (reduce.matches || replayInput || practice >= 0 || s[39] || s[2] !== 1 || s[5] !== arenas.length - 1)
-    return
+  if (reduce.matches || replayInput || practice >= 0 || s[Slot.PAIR]) return
+  if (s[Slot.RESULT] !== 1 || s[Slot.ARENA] !== arenas.length - 1) return
   const life = lives[0].children[1] as HTMLElement
   playFinale(finaleLength, pulseHeart, () => {
     life.style.transform = life.style.opacity = life.style.filter = ''

@@ -3,7 +3,7 @@ let bursts: { p: number; dx: number; dy: number; seed: number; t: number; last: 
   points: { p: number; text: string; t: number }[] = [],
   shake = 0
 function award(p: number, text: string) {
-  points.push({ p, text, t: s[0] })
+  points.push({ p, text, t: s[Slot.TICK] })
 }
 // The liquid is harmless as soon as the white core disappears. Stamps are
 // permanent for the duel. Lightly lift old pigment before each new impact.
@@ -21,9 +21,9 @@ function puddle(p: number, seed: number) {
   }
 }
 function splash(p: number, dx: number, dy: number) {
-  const seed = s[0] * 193 + p
+  const seed = s[Slot.TICK] * 193 + p
   puddle(p, seed)
-  if (!reduce.matches) bursts.push({ p, dx, dy, seed, t: s[0], last: -1 })
+  if (!reduce.matches) bursts.push({ p, dx, dy, seed, t: s[Slot.TICK], last: -1 })
 }
 function events(old: Int32Array, heard?: Heard) {
   let rebuild = false,
@@ -32,7 +32,7 @@ function events(old: Int32Array, heard?: Heard) {
   react(YOU, 0)
   react(CPU, 1)
   for (const a of [YOU, CPU]) {
-    if (old[a] !== s[a] && heard?.step !== a) footstep(a, old[a + 5])
+    if (old[a] !== s[a] && heard?.step !== a) footstep(a, old[a + Actor.FACING])
   }
   const closed = s[SQUEEZE] === -120
   const opened = old[SQUEEZE] < 0 && !s[SQUEEZE]
@@ -46,8 +46,8 @@ function events(old: Int32Array, heard?: Heard) {
     play(BRUSH, 0.6, 0.75 * vary(0.06), 0.67, 0.024)
   }
   for (const a of [YOU, CPU]) {
-    if (s[a + 10]) kickSound(s[a + 10], s[a + 5])
-    const volley = s[a === YOU ? 33 : 34]
+    if (s[a + Actor.LAST_KICK]) kickSound(s[a + Actor.LAST_KICK], s[a + Actor.FACING])
+    const volley = s[a === YOU ? Slot.VOLLEY : Slot.VOLLEY + 1]
     if (volley) {
       award(volley, 'VOLLEY')
       const pan = (X(volley) / W - 0.5) * 1.6
@@ -57,7 +57,7 @@ function events(old: Int32Array, heard?: Heard) {
   }
   for (let p of cells) {
     let pan = (X(p) / W - 0.5) * 1.6
-    if (s[5] === 2 && s[TILE + p] === 2 && !old[TILE + p]) {
+    if (s[Slot.ARENA] === 2 && s[TILE + p] === 2 && !old[TILE + p]) {
       rebuild = true
       play(STOP, pan, 0.63 * vary(0.05), 0.7)
       play(WET, pan, 0.75 * vary(0.09), 0.55, 0.032)
@@ -84,40 +84,42 @@ function events(old: Int32Array, heard?: Heard) {
       if (old[TILE + p] === 2) {
         fracture(p, pan, boxes++)
         rebuild = true
-        if (!s[39] && [YOU, BACK].includes(s[SOURCE + p]) && (s[5] !== 2 || !old[ZONE + p])) award(p, '+10')
+        if (!s[Slot.PAIR] && [YOU, BACK].includes(s[SOURCE + p]) && (s[Slot.ARENA] !== 2 || !old[ZONE + p]))
+          award(p, '+10')
       }
     }
     if (old[TRAVEL + p] === 1 && !s[DIR + p] && s[FUSE + p]) play(STOP, pan, 0.69 * vary(0.07), 0.64)
     if (old[DROP + p] && !s[DROP + p]) {
-      const me = p === (s[YOU + 2] * 2 > 9 ? s[YOU + 1] : s[YOU])
+      const me = p === standing(YOU)
       const a = me ? YOU : CPU
-      const kind = s[a + 4] !== old[a + 4] ? 3 : s[a + 9] !== old[a + 9] ? 2 : 1
+      const gainedKick = s[a + Actor.CAN_KICK] !== old[a + Actor.CAN_KICK]
+      const kind = gainedKick ? 3 : s[a + Actor.CAPACITY] !== old[a + Actor.CAPACITY] ? 2 : 1
       play(PICK, pan, (me ? 1 : 0.75) * vary(0.024), 0.79)
       if (kind > 1) play(kind === 2 ? GLASS : LIFT, pan, (kind === 2 ? 1.5 : 0.94) * vary(0.04), 0.62, 0.076)
       if (a === controlled()) award(p, ['', '2× RANGE', '+1 DROP', 'KICK'][kind])
     }
   }
-  const earned = s[6] & ~old[6]
+  const earned = s[Slot.BONUSES] & ~old[Slot.BONUSES]
   if (earned & 1) {
     award(s[CPU], 'RETURN +350')
     play(LIFT, 0.2, 1.15 * vary(0.05), 0.73)
     play(PICK, -0.1, 1.5 * vary(0.03), 0.55, 0.082)
   }
   if (earned & 2) {
-    award(s[35], 'CHAIN ×3 +75')
+    award(s[Slot.CHAIN_CELL], 'CHAIN ×3 +75')
     play(GLASS, 0, 2 * vary(0.02), 0.52, 0.092)
   }
   if (earned & 4) {
-    poses[0].relief = s[0]
+    poses[0].relief = s[Slot.TICK]
     award(s[YOU], 'CLOSE CALL +25')
     play(BRUSH, -0.2, 1.37 * vary(0.08), 0.7)
     play(BEAT, -0.05, 1.19 * vary(0.03), 0.65, 0.042)
   }
   if (rebuild || closed || opened || (s[PULSE] && s[PULSE] % INTERVAL === 0)) scenery()
   for (let a of [YOU, CPU]) {
-    if (s[a + 3] < old[a + 3]) {
+    if (s[a + Actor.ALIVE] < old[a + Actor.ALIVE]) {
       play(HURT, a === YOU ? -0.35 : 0.35, (a === YOU ? 0.8 : 1.16) * vary(0.054))
-      if (a === CPU && !(earned & 1) && s[1] - old[1] >= 250) award(s[a], '+250')
+      if (a === CPU && !(earned & 1) && s[Slot.SCORE] - old[Slot.SCORE] >= 250) award(s[a], '+250')
     }
   }
 }
@@ -197,7 +199,7 @@ function imminentLanes() {
 function flash(p: number) {
   const x = X(p),
     y = Y(p),
-    f = (s[FIRE + p] - (inkTick() - s[0])) / 24
+    f = (s[FIRE + p] - (inkTick() - s[Slot.TICK])) / 24
   if (f <= 0) return
   const lit = (q: number) => s[FIRE + q] > 0
   halo(board, x, y, 173, 0.5 + 0.48 * f)

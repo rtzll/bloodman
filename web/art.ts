@@ -39,25 +39,11 @@ function initArt(instance: WebAssembly.Instance) {
   floorPrint()
   printRail()
 }
-const YOU = 8,
-  CPU = 20,
-  TILE = 40,
-  FUSE = 210,
-  OWNER = 380,
-  REACH = 550,
-  FIRE = 720,
-  SOURCE = 890,
-  DROP = 1060,
-  DIR = 1230,
-  TRAVEL = 1400,
-  EDGE = 1570,
-  LINK = 1740,
-  ZONE = 2250,
-  RECORDING = 38,
-  BACK = 9,
-  PULSE = 4,
-  SQUEEZE = 7,
-  INTERVAL = 300
+const {
+  YOU, CPU, TILE, FUSE, OWNER, REACH, FIRE, SOURCE, DROP, DIR, TRAVEL, EDGE, LINK,
+  ZONE, RECORDING, PULSE, SQUEEZE,
+} = Slot
+const BACK = 9, INTERVAL = 300
 const W = 1824,
   H = 1240,
   X = (p: number) => 144 + ((p % 15) - 1) * 128,
@@ -229,7 +215,7 @@ function edgeTime(p: number) {
 function scenery() {
   map.clearRect(0, 0, W, H)
   map.drawImage(base.canvas, 0, 0)
-  if (s[5] === 2) {
+  if (s[Slot.ARENA] === 2) {
     map.fillStyle = 'rgba(24,0,4,.32)'
     map.fillRect(80, 80, W - 160, H - 160)
     for (const p of cells) if (s[TILE + p] === 2) fibres(map, p, 1)
@@ -273,8 +259,11 @@ function resetPoses() {
   for (const pose of poses)
     Object.assign(pose, restingPose())
 }
+function moveDuration(a: number) {
+  return a === CPU && !s[Slot.PAIR] ? 14 : 9
+}
 function standing(a: number) {
-  return s[a + 2] * 2 > (a === YOU || s[39] ? 9 : 14) ? s[a + 1] : s[a]
+  return s[a + Actor.MOVE_TICKS] * 2 > moveDuration(a) ? s[a + Actor.PREVIOUS_CELL] : s[a]
 }
 // Trace the same straight lanes as the on-board warning, stopping at cover.
 function threat(p: number, planted = 0) {
@@ -292,30 +281,30 @@ function threat(p: number, planted = 0) {
 function react(a: number, id: number) {
   const pose = poses[id]
   const danger = clip((54 - threat(standing(a))) / 32)
-  if (pose.danger > 0.8 && !danger) pose.relief = s[0]
+  if (pose.danger > 0.8 && !danger) pose.relief = s[Slot.TICK]
   pose.danger = danger
-  if (s[a + 10]) pose.kick = s[0]
-  const p = s[a + 8]
+  if (s[a + Actor.LAST_KICK]) pose.kick = s[Slot.TICK]
+  const p = s[a + Actor.LAST_PLANT]
   if (
     p &&
     s[FUSE + p] === 133 &&
     s[OWNER + p] === a &&
     (s[REACH + p] === 4 || threat(standing(id ? YOU : CPU), p) < Infinity)
   )
-    pose.aim = s[0]
+    pose.aim = s[Slot.TICK]
 }
 function expression(id: number, t: number) {
   const pose = poses[id]
-  const won = s[2] === id + 1
+  const won = s[Slot.RESULT] === id + 1
   const jump = won ? sin(PI * clip((clock - ended - 0.18) / 0.32)) : 0
-  const kick = clip((s[0] - pose.kick) / 12)
-  const relief = sin(PI * clip((s[0] - pose.relief) / 27))
+  const kick = clip((s[Slot.TICK] - pose.kick) / 12)
+  const relief = sin(PI * clip((s[Slot.TICK] - pose.relief) / 27))
   // Compress on contact, rebound through the following step.
-  pose.stretch = reduce.matches || s[2] ? 0 : 0.16 * sin(TAU * kick) * (1 - kick) + 0.055 * relief
+  pose.stretch = reduce.matches || s[Slot.RESULT] ? 0 : 0.16 * sin(TAU * kick) * (1 - kick) + 0.055 * relief
   pose.lift = reduce.matches ? 0 : jump * 32
-  if (s[2]) return won ? 0.48 - 0.32 * jump : 1
+  if (s[Slot.RESULT]) return won ? 0.48 - 0.32 * jump : 1
   if (pose.danger > 0) return -0.55 * pose.danger
-  const focus = clip((pose.aim + 28 - s[0]) / 10)
+  const focus = clip((pose.aim + 28 - s[Slot.TICK]) / 10)
   return max(0.65 * focus, 0.91 * relief, clip((sin(t * 1.77) - 0.988) * 100))
 }
 let rendered = -99
@@ -327,8 +316,9 @@ function characters(time: number, force = false) {
       c = sprites[id],
       big = portraits[id],
       t = time + id * 1.41
-    const g = s[a + 5] === 4 ? -1 : s[a + 5] === 2 ? 1 : 0
-    const swing = s[a + 2] ? sin((1 - s[a + 2] / (id && !s[39] ? 14 : 9)) * PI) * (s[a] % 2 ? 1 : -1) : 0
+    const g = s[a + Actor.FACING] === 4 ? -1 : s[a + Actor.FACING] === 2 ? 1 : 0
+    const remaining = s[a + Actor.MOVE_TICKS]
+    const swing = remaining ? sin((1 - remaining / moveDuration(a)) * PI) * (s[a] % 2 ? 1 : -1) : 0
     const blink =
       mode === 'intro'
         ? 1 -
@@ -336,8 +326,8 @@ function characters(time: number, force = false) {
           0.42 * clip((introTime - 0.55) / 0.09) * (1 - clip((introTime - 0.87) / 0.22))
         : expression(id, t)
     const { stretch, lift } = poses[id]
-    w.duel_figure(figPtr, 3000, 60, id ? 1 + s[5] : 0, t, swing, blink, g * (id ? -1 : 1))
-    const lost = !s[a + 3] && !reduce.matches
+    w.duel_figure(figPtr, 3000, 60, id ? 1 + s[Slot.ARENA] : 0, t, swing, blink, g * (id ? -1 : 1))
+    const lost = !s[a + Actor.ALIVE] && !reduce.matches
     if (lost && !fragments[id].length) shatter(id)
     w.duel_print(figPtr, 3000, atlasPtr, 160 * 640, imagePtr, 480 * 500)
     c.putImageData(face, 0, 0)
@@ -375,8 +365,8 @@ function characters(time: number, force = false) {
 }
 function position(a: number) {
   const p = s[a],
-    q = s[a + 1],
-    f = s[a + 2] / (a === CPU && !s[39] ? 14 : 9)
+    q = s[a + Actor.PREVIOUS_CELL],
+    f = s[a + Actor.MOVE_TICKS] / moveDuration(a)
   return [X(p) + (X(q) - X(p)) * f, Y(p) + (Y(q) - Y(p)) * f, f]
 }
 // Crossing is legal. Tuck both characters into the cell together so
@@ -388,14 +378,14 @@ function actor(a: number, t: number, [cx, cy, f]: number[], overlap: number, hor
     y = cy - (horizontal ? side * 34 * overlap : 0)
   const scale = 1 - 0.34 * overlap
   const jump = sin(f * PI) * (reduce.matches ? 0 : 10)
-  const lost = !s[a + 3] && !reduce.matches
+  const lost = !s[a + Actor.ALIVE] && !reduce.matches
   if (lost) knockout(id, x, y)
   if (lost && sinceHit() >= 0.25) return
   board.save()
   halo(board, x, y, 113, id ? 0.33 : 0.68, id ? pearl : ruby)
   halo(board, x, y + 45, 75, 1, black, 20)
-  if (!s[a + 3]) board.globalAlpha = lost ? clip((0.25 - sinceHit()) / 0.13) : 0.48
-  if (s[a + 6]) ring(board, x, y + 36, 54, 18, t * 2)
+  if (!s[a + Actor.ALIVE]) board.globalAlpha = lost ? clip((0.25 - sinceHit()) / 0.13) : 0.48
+  if (s[a + Actor.CHARGED]) ring(board, x, y + 36, 54, 18, t * 2)
   board.translate(x, y - jump - 9)
   const { stretch, lift } = poses[id]
   board.translate(0, 60 - lift * 0.32)
@@ -412,7 +402,7 @@ function actor(a: number, t: number, [cx, cy, f]: number[], overlap: number, hor
   board.beginPath()
   board.ellipse(0, 10, 42, 30, 0, 0, TAU)
   board.fill()
-  if (s[a + 5] === 4 || (id && s[a + 5] !== 2)) board.scale(-1, 1)
+  if (s[a + Actor.FACING] === 4 || (id && s[a + Actor.FACING] !== 2)) board.scale(-1, 1)
   // A second pass gives small glyphs enough coverage over bright hazards.
   const c = sprites[id].canvas
   board.drawImage(c, -73, -73, 146, 152)
@@ -453,7 +443,8 @@ function bead(p: number, t: number, live: boolean) {
     [x, y] = live ? rolling(p) : [X(p), Y(p) + sin(t * 3.7) * 6]
   if (!live && s[DROP + p] > 1) {
     const kind = s[DROP + p]
-    if (kind === 2 ? s[controlled() + 9] === 2 : !s[controlled() + 4]) return upgrade(x, y, kind, t)
+    const a = controlled()
+    if (kind === 2 ? s[a + Actor.CAPACITY] === 2 : !s[a + Actor.CAN_KICK]) return upgrade(x, y, kind, t)
   }
   const beat = live ? 0.5 + 0.5 * cos(f * TAU * 5) : 0
   const r = live ? 31 + 7 * beat : 22
@@ -467,7 +458,7 @@ function bead(p: number, t: number, live: boolean) {
       dy = [0, 1, 0, -1, 0][d]
     for (let k = 0; k < 14; k++) {
       const along = 30 + k * (fast ? 10 : 5),
-        across = (noise(s[0] * 9 + k) - 0.5) * 35
+        across = (noise(s[Slot.TICK] * 9 + k) - 0.5) * 35
       char(
         board,
         x + dx * along + dy * across,
@@ -501,12 +492,12 @@ function bead(p: number, t: number, live: boolean) {
 function draw(t: number) {
   characters(
     reduce.matches ? 0 : t,
-    (reduce.matches && s[0] % 5 === 0) || (!!s[2] && !fragments[0].length && !fragments[1].length),
+    (reduce.matches && s[Slot.TICK] % 5 === 0) || (!!s[Slot.RESULT] && !fragments[0].length && !fragments[1].length),
   )
   if (finale && sinceHit() >= 0.4) return finale.draw(sinceHit())
   board.clearRect(0, 0, W, H)
   board.save()
-  if (shake) board.translate(sin(s[0] * 13) * shake, cos(s[0] * 8) * shake)
+  if (shake) board.translate(sin(s[Slot.TICK] * 13) * shake, cos(s[Slot.TICK] * 8) * shake)
   board.drawImage(map.canvas, 0, 0)
   if (mode === 'intro' && introTime < 1.18) {
     // The arena only shows through once the split starts fading.
@@ -515,7 +506,7 @@ function draw(t: number) {
     return
   }
   board.drawImage(smears.canvas, 0, 0)
-  if (s[5]) drawArena(t)
+  if (s[Slot.ARENA]) drawArena(t)
   if (s[PULSE] || s[SQUEEZE] > 0) perimeter(t)
   for (const p of cells) {
     const x = X(p),
@@ -535,7 +526,7 @@ function draw(t: number) {
   const dx = abs(human[0] - rival[0]),
     dy = abs(human[1] - rival[1])
   const overlap = sqrt(clip(1 - Math.hypot(dx, dy) / 96))
-  const horizontal = dx === dy ? s[CPU + 5] % 2 === 0 : dx > dy
+  const horizontal = dx === dy ? s[CPU + Actor.FACING] % 2 === 0 : dx > dy
   if (mode === 'intro') faceOff()
   else {
     actor(CPU, t, rival, overlap, horizontal)

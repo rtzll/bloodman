@@ -1,7 +1,18 @@
 import { gamePage } from './pack.ts'
-import { stateWords } from './web/replay.ts'
+import { Actor, Slot, stateWords } from './web/snapshot.ts'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+
+// Catch drift on the Blood side even when CI uses the checked-in Wasm.
+const offsets = new Map<string, number>()
+for (const name of ['duel', 'pair', 'run', 'scoring', 'variants']) {
+  const source = readFileSync('engine/' + name + '.blood', 'utf8')
+  for (const [, field, word] of source.matchAll(/^priv const (\w+): u64 = (\d+)$/gm))
+    offsets.set(field, Number(word))
+}
+for (const [field, word] of Object.entries({ ...Slot, ...Actor }))
+  assert.equal(offsets.get(field), word, 'Blood snapshot field ' + field)
+
 const bytes = readFileSync('web/duel.wasm')
 const w = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as import('./web/engine.ts').Engine
 const ptr = w.blood_alloc(stateWords * 4, 16),

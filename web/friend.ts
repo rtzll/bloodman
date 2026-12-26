@@ -181,8 +181,8 @@ function installDuel() {
         (r, wc) => w.duel_step_pair(ptr, s.length, r, wc),
         (previous) => {
           old.set(previous)
-          feedback(heard.get(s[0]))
-          heard.delete(s[0])
+          feedback(heard.get(s[Slot.TICK]))
+          heard.delete(s[Slot.TICK])
         },
         tapes,
       )
@@ -255,7 +255,7 @@ function installDuel() {
         finish()
       } else if (op === 'done') {
         if (phase !== 'checking') return
-        series.finish(round, s[2])
+        series.finish(round, s[Slot.RESULT])
         tally()
         phase = 'confirmed'
         if (series.last && !reduce.matches) stillFriends()
@@ -272,16 +272,16 @@ function installDuel() {
       sent = timeline.local.length
     }
     function finish() {
-      if (phase !== 'playing' || !timeline.confirmed[2]) return
+      if (phase !== 'playing' || !timeline.confirmed[Slot.RESULT]) return
       phase = 'checking'
       flush()
       finishRound(recording, s)
-      recording.pair = timeline.tracks.map((track) => track.slice(0, s[0]))
+      recording.pair = timeline.tracks.map((track) => track.slice(0, s[Slot.TICK]))
       remember()
-      transmit('end', round, s[0], timeline.checksum())
+      transmit('end', round, s[Slot.TICK], timeline.checksum())
       change('ending')
       ended = clock
-      outcome(seat && s[2] !== 3 ? 3 - s[2] : s[2])
+      outcome(seat && s[Slot.RESULT] !== 3 ? 3 - s[Slot.RESULT] : s[Slot.RESULT])
     }
     function advance() {
       if (flow === 'reconnecting' || phase !== 'playing') return
@@ -301,17 +301,17 @@ function installDuel() {
       const [wanted, dir, bomb] = readControls()
       const cmd = dir + (bomb ? 8 : 0)
       const a = controlled()
-      const heading = s[a + 5]
+      const heading = s[a + Actor.FACING]
       timeline.input(cmd)
       usedControls(wanted, dir, bomb)
       // Only preview a newly simulated tick. A predicted KO can hold the
       // visible state back, or the peer may have already confirmed this one.
-      if (s[0] === timeline.local.length && s[0] > timeline.tick) {
-        const step = s[a + 2] === 9
-        const plant = s[a + 7] === 11
+      if (s[Slot.TICK] === timeline.local.length && s[Slot.TICK] > timeline.tick) {
+        const step = s[a + Actor.MOVE_TICKS] === 9
+        const plant = s[a + Actor.COOLDOWN] === 11
         if (step) footstep(a, heading)
-        if (plant) plantClick(s[a + 8])
-        if (step || plant) heard.set(s[0], { step: step && a, plant: plant && a })
+        if (plant) plantClick(s[a + Actor.LAST_PLANT])
+        if (step || plant) heard.set(s[Slot.TICK], { step: step && a, plant: plant && a })
       }
       if (timeline.shouldFlush(sent)) flush()
       finish()
@@ -320,7 +320,7 @@ function installDuel() {
       if (phase === 'playing') return
       const accepted = phase !== 'checking'
       const { number, length, wins, last } = series
-      const winner = s[2] === 3 ? 'Draw' : s[2] === seat + 1 ? 'You win' : 'Friend wins'
+      const winner = s[Slot.RESULT] === 3 ? 'Draw' : s[Slot.RESULT] === seat + 1 ? 'You win' : 'Friend wins'
       const title = last && accepted ? 'Still friends?' : winner
       const label = last && accepted ? 'Round ' + number + ' · ' + winner : 'Round ' + number + '/' + length
       const score = 'You ' + wins[seat] + ' – ' + wins[1 - seat] + ' Friend'
