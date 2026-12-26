@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
-    "test": "node test.ts && node steering-test.ts && node replay-test.ts && node protocol-test.ts",
+    "test": "node test.ts && node steering-test.ts && node replay-test.ts && node protocol-test.ts && npm run test:session",
+    "test:session": "node session-test.ts && node session-property.ts",
     "test:browser": "node browser.ts && node arenas.ts",
     "check:relay": "tsc && vitest run",
     "build:online": "node pack.ts && node relay/site.ts",
@@ -16,6 +17,7 @@
     "test:online": "npm run build:online && node relay/browser.ts"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
     "@cloudflare/build-output-utils": "1.0.5",
     "@cloudflare/vitest-plugin": "1.13.0",
     "@cloudflare/workers-types": "5.20261217.1",
