@@ -45,27 +45,42 @@ for (const [browser, width, height, touch] of [
     })
     assert(inside, 'help exceeds playfield ' + width)
     await p.click('#go')
-    if (touch) {
-      await p.tap('[data-dir="2"]')
-      await p.waitForFunction(() => s[8] === 17 && s[10] === 0)
-      await p.tap('#plant')
-      await p.tap('[data-dir="4"]')
-      await p.waitForFunction(() => s[8] === 16 && s[10] === 0)
-      await p.tap('[data-dir="3"]')
-    } else {
+    // Keep the fuse on the simulation clock while Playwright waits for
+    // buttons to settle. Slow WebKit paints can otherwise eat a whole fuse.
+    await p.evaluate(async () => {
+      const frame = window.requestAnimationFrame
+      window.requestAnimationFrame = (cb) => (cb === loop ? 0 : frame(cb))
+      await new Promise((resolve) => frame(resolve))
+      window.resumeFrames = () => {
+        window.requestAnimationFrame = frame
+        frame(loop)
+      }
+    })
+    const step = async (direction, key, tile) => {
+      if (touch) await p.tap(`[data-dir="${direction}"]`)
+      else await p.keyboard.press(key)
+      const state = await p.evaluate(() => {
+        // Two five-tick frames finish one move, below the catch-up cap.
+        loop(last + 84)
+        loop(last + 84)
+        return [mode, s[8], s[10]]
+      })
+      assert.deepEqual(state, ['running', tile, 0], key + ' should move one tile')
+    }
+    if (!touch) {
       await p.click('#start')
       assert.equal(await p.evaluate(() => mode), 'intro')
-      await p.keyboard.press('d')
-      await p.waitForFunction(() => s[8] === 17 && s[10] === 0)
-      await p.keyboard.press('Space')
-      await p.keyboard.press('ArrowLeft')
-      await p.waitForFunction(() => s[8] === 16 && s[10] === 0)
-      await p.keyboard.press('ArrowDown')
     }
-    await p.waitForFunction(() => s[210 + 17] > 0 && s[8] === 31, null, { timeout: 3000 })
+    await step(2, 'd', 17)
+    if (touch) await p.tap('#plant')
+    else await p.keyboard.press('Space')
+    await step(4, 'ArrowLeft', 16)
+    await step(3, 'ArrowDown', 31)
+    assert(await p.evaluate(() => s[FUSE + 17] > 0), 'the drop is still armed around the corner')
     assert.deepEqual(await buttons(), ['pause', 'sound'])
     await image('live')
     await p.click('#pause')
+    await p.evaluate(() => window.resumeFrames())
     assert.deepEqual(await buttons(), ['help', 'sound', 'go', 'again'])
     await image('paused')
     assert(
