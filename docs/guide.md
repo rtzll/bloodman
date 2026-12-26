@@ -131,6 +131,12 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
+### Hosting
+
+The Worker serves the game and its share card. The game opens same-origin WebSockets under `/duels/`. To host your own copy, set the Worker name and domain in [cloudflare.config.ts](../cloudflare.config.ts) to your own before building. Run `npm run check:package` to prepare and inspect the bundle. After checking your Cloudflare account and domain, `npm run deploy` publishes that bundle.
+
+To check a deployment you control, run `node relay/browser.mjs --live`. This opens two real invitations on the configured domain and tests a complete duel, reconnect, rematch and replay. The default tests keep all play local.
+
 ## Testing and capture
 
 Blood advances one tick at 60 Hz. A recording stores the arena, starting score, seed, rules version and changes to movement and planting at the engine boundary. The rival plays from the same state on replay. Frame timing and audio are outside the simulation.

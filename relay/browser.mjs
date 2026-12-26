@@ -4,9 +4,12 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
 import { localRelay } from './dev.mjs'
+import project from '../cloudflare.config.ts'
 
-const relay = localRelay(0)
-const url = (await relay.ready).href
+// Only an explicit manual smoke test opens two real, short-lived invitations.
+const live = process.argv.includes('--live')
+const relay = live ? null : localRelay(0)
+const url = live ? `https://${project.worker.domains[0]}/` : (await relay.ready).href
 const desk = await chromium.launch()
 const phone = await webkit.launch()
 const errors = []
@@ -60,12 +63,13 @@ try {
   await white.goto(url)
   await white.tap('#challenge')
   await white.waitForSelector('#duplicate')
-  assert.equal(await white.isVisible('#qr'), false)
-  assert.equal(await white.isVisible('#share'), false)
-  assert.match(await white.textContent('#invite-detail'), /on this device/)
-  // Exercise the LAN layout and mocked share sheet without exposing the
-  // automated test relay on the developer's network.
-  await white.evaluate(() => showInviteOptions('192.168.1.23'))
+  if (!live) {
+    assert.equal(await white.isVisible('#qr'), false)
+    assert.equal(await white.isVisible('#share'), false)
+    assert.match(await white.textContent('#invite-detail'), /on this device/)
+    // Exercise the LAN layout without exposing the relay on the local network.
+    await white.evaluate(() => showInviteOptions('192.168.1.23'))
+  }
   await white.waitForSelector('#qr')
   await white.tap('#share')
   await white.tap('#duplicate')
@@ -96,10 +100,11 @@ try {
   await photo(red, 'ready')
   await red.click('#challenge')
   await red.waitForSelector('#duplicate')
-  assert.equal(await red.isVisible('#qr'), false)
+  assert.equal(await red.isVisible('#qr'), live)
   await photo(red, 'invite')
   await red.click('#duplicate')
   const invitation = await red.evaluate(() => window.copied)
+  assert.equal(new URL(invitation).origin, new URL(url).origin)
   assert.match(invitation, /#duel=[0-9a-f]{32}\.[0-9a-f]{32}$/)
   await red.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') })
   const decoded = await red.evaluate(() => {
@@ -301,5 +306,5 @@ try {
   }
   throw error
 } finally {
-  await Promise.all([desk.close(), phone.close(), relay.dispose()])
+  await Promise.all([desk.close(), phone.close(), relay?.dispose()])
 }
