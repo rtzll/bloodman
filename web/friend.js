@@ -318,10 +318,12 @@ function installDuel() {
         finish()
       } else if (op === 'wait') wait()
       else if (op === 'done') {
+        if (accepted) return
         series.finish(round, s[2])
         tally()
         accepted = true
-        if (mode === 'over') result()
+        if (series.last && !reduce.matches) stillFriends()
+        else if (mode === 'over') result()
       } else if (op === 'again') {
         offered = true
         if (mode === 'over') result()
@@ -404,7 +406,8 @@ function installDuel() {
       result()
     }
     function controls() {
-      $('pause').hidden = $('help').hidden = $('skip').hidden = true
+      $('pause').hidden = $('help').hidden = true
+      $('skip').hidden = !finale
       exit.hidden = !['running', 'intro', 'staged'].includes(mode)
       if (mode !== 'staged') waiting.hidden = true
       back.hidden = mode !== 'over'

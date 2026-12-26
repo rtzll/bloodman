@@ -441,7 +441,7 @@ function loop(now) {
     if (finale?.audioStart != null) clock = max(clock, ended + audio.currentTime - finale.audioStart)
     dirty = true
     shake *= Math.exp(-20 * dt)
-    if (sinceHit() >= (reduce.matches ? 0.36 : finale ? finaleLength : 1))
+    if (sinceHit() >= (reduce.matches ? 0.36 : (finale?.duration ?? 1)))
       change(replayInput && recording !== saved.at(-1) ? 'round' : 'over')
   } else if (mode === 'round' && replayInput && !document.hidden) {
     clock += dt

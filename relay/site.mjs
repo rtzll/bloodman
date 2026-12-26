@@ -27,6 +27,7 @@ const online = [
   '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/',
   read('node_modules/qrcode-generator/dist/qrcode.js'),
   read('web/pair.mjs').replace(/^export /gm, ''),
+  read('web/truce.js'),
   read('web/friend.js'),
 ].join('\n')
 const page = read('index.html')

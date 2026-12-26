@@ -335,7 +335,7 @@ try {
     // Let red plant at spawn. Keep both seats and the same relay for round eleven.
     await white.setViewportSize({ width: 320, height: 568 })
     for (let number = 3; number <= 11; number++) {
-      await red.click('#go')
+      if (number !== 11) await red.click('#go')
       await white.getByText(number === 11 ? 'Accept series' : 'Accept rematch', { exact: true }).tap()
       await Promise.all(both.map((p) => wait(p, 'running')))
       if (number === 11) {
@@ -345,10 +345,46 @@ try {
         }
       }
       await red.keyboard.press('Space')
+      if (number === 10) {
+        // The first player can skip and offer another series while their
+        // friend is still watching. Only the local clock should advance.
+        await Promise.all(both.map((p) => p.waitForFunction(() => !!finale, null, timeout)))
+        const frozen = await white.evaluate(() => [Array.from(s), localStorage.bloodmanReplay])
+        await red.keyboard.press('Enter')
+        await wait(red, 'over')
+        assert.equal(await red.textContent('#go'), 'New series')
+        assert.equal(await red.evaluate(() => !finale && !music.size), true)
+        await red.click('#go')
+        await white.waitForFunction(() => sinceHit() >= 2.2, null, timeout)
+        assert(await white.isVisible('#skip'))
+        // A shared scratch canvas made both players white in WebKit.
+        const colors = await white.evaluate(() =>
+          [494, 1330].map((x) => {
+            const data = board.getImageData(x - 120, 450, 240, 150).data
+            let red = 0, white = 0
+            for (let i = 0; i < data.length; i += 4) {
+              if (data[i] < 140) continue
+              if (data[i + 1] < 120) red++
+              else white++
+            }
+            return red > white ? 'red' : 'white'
+          }),
+        )
+        assert.deepEqual(colors, ['red', 'white'])
+        await photo(white, 'truce')
+        await wait(white, 'over')
+        assert.deepEqual(await white.evaluate(() => [Array.from(s), localStorage.bloodmanReplay]), frozen)
+        assert.equal(await white.textContent('#go'), 'Accept series')
+      }
       await Promise.all(both.map((p) => wait(p, 'over')))
+      for (const p of both) {
+        const clean = await p.evaluate(
+          () => !finale && $('skip').hidden && !$('human').style.opacity && !$('rival').style.opacity,
+        )
+        assert(clean)
+      }
       if (number === 10) {
         assert.equal(await white.textContent('#message h2'), 'Still friends?')
-        assert.equal(await red.textContent('#go'), 'New series')
         assert.equal(await white.textContent('.preview'), 'You 9 – 1 Friend')
         await photo(white, 'ten')
       }

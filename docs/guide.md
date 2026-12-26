@@ -130,6 +130,7 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `node pair-test.mjs` | Two Wasm instances with jitter and delayed packets compared against a third instance and the replay |
 | `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
+| `npm run test:online -- --series` | All ten rounds, one player skipping the ending while the other watches, and a fresh series in the same room |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
 The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.

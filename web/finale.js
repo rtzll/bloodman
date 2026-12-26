@@ -5,17 +5,24 @@ const resolveAt = 3.7,
   landAt = 4.46,
   finaleLength = 4.65
 let finale = null
+function playFinale(duration, draw, cleanup) {
+  finale = { duration, draw, cleanup, audioStart: audio?.currentTime }
+  $('skip').hidden = false
+}
 function beginFinale() {
   if (reduce.matches || replayInput || practice >= 0 || s[39] || s[2] !== 1 || s[5] !== arenas.length - 1)
     return
-  finale = { life: lives[0].children[1], audioStart: audio?.currentTime }
-  $('skip').hidden = false
+  const life = lives[0].children[1]
+  playFinale(finaleLength, pulseHeart, () => {
+    life.style.transform = life.style.opacity = life.style.filter = ''
+    $('human').style.zIndex = $('rail').style.opacity = ''
+  })
+  finale.life = life
   $('human').style.zIndex = '2'
 }
 function clearFinale() {
-  if (sinceHit() < finaleLength) cutPhrase()
-  finale.life.style.transform = finale.life.style.opacity = finale.life.style.filter = ''
-  $('human').style.zIndex = $('rail').style.opacity = ''
+  if (sinceHit() < finale.duration) cutPhrase()
+  finale.cleanup()
   finale = null
   rendered = -99
 }
