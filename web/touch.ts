@@ -77,7 +77,11 @@ pad.onpointermove = moveStick
 pad.onpointerup = (e) => {
   if (stick?.id === e.pointerId) releaseStick(true)
 }
-pad.onpointercancel = pad.onlostpointercapture = (e) => {
+// iOS can cancel an arrow press before capture moves to the pad.
+pad.onpointercancel = (e) => {
+  if (e.pointerId === stick?.id) releaseStick()
+}
+pad.onlostpointercapture = (e) => {
   if (e.target === pad && e.pointerId === stick?.id) releaseStick()
 }
 for (const arrow of arrows) {

@@ -380,11 +380,45 @@ for (const [browser, width, height, touch] of [
       }),
       ['running', 1824, 1],
     )
-    if (touch) await checkStick(p, image, browser === chromium)
+    if (touch) {
+      await checkStick(p, image, browser === chromium)
+      await checkTouchLayout(p, width, height)
+    }
     assert.deepEqual(errors, [])
     console.log(browser.name(), width, height, 'passed')
   } finally {
     await b.close()
+  }
+}
+
+async function checkTouchLayout(p: import('playwright').Page, width: number, height: number) {
+  // WebKit's emulated phones report zero safe insets. Exercise the
+  // notched layout too, including a short viewport with browser bars.
+  const views = width > height
+    ? [[width, height], [568, 320], [844, 390, 59, 21]]
+    : [[width, height], [390, 664, 0, 34], [320, 510]]
+  for (const [w, h, sides = 0, bottom = 0] of views) {
+    await p.setViewportSize({ width: w, height: h })
+    const layout = await p.evaluate(([sides, bottom]) => {
+      const root = document.documentElement
+      root.style.setProperty('--safe-left', sides + 'px')
+      root.style.setProperty('--safe-right', sides + 'px')
+      root.style.setProperty('--safe-bottom', bottom + 'px')
+      const bounds = [...arrows, pad, $('plant')].map((el) => el.getBoundingClientRect())
+      return {
+        left: Math.min(...bounds.map((r) => r.left)),
+        right: innerWidth - Math.max(...bounds.map((r) => r.right)),
+        bottom: innerHeight - Math.max(...bounds.map((r) => r.bottom)),
+        title: document.querySelector('h1')!.getBoundingClientRect().top,
+        overflow: root.scrollWidth > innerWidth || root.scrollHeight > innerHeight,
+        pan: getComputedStyle($('shell')).touchAction,
+      }
+    }, [sides, bottom])
+    const label = w + '×' + h + ' ' + JSON.stringify(layout)
+    assert(Math.min(layout.left, layout.right) >= Math.max(24, sides), label)
+    assert(layout.bottom >= Math.max(24, bottom), label)
+    assert(layout.title >= 0 && !layout.overflow, label)
+    assert.equal(layout.pan, 'pinch-zoom', label)
   }
 }
 
@@ -414,6 +448,17 @@ async function checkStick(p: import("playwright").Page, image: (label: string) =
   await image('stick')
   await p.mouse.up()
   assert.equal(await p.evaluate(() => stick === null && held.size === 0), true)
+  // A cancelled press may still target the original arrow before the
+  // browser delivers gotpointercapture on its parent.
+  await p.mouse.move(x - pad.width * 0.38, y)
+  await p.mouse.down()
+  assert.equal(await p.evaluate(() => readControls()[0]), 4)
+  await p.evaluate(() => {
+    const left = $('pad').querySelector('[data-dir="4"]')!
+    left.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: stick!.id }))
+  })
+  assert.equal(await p.evaluate(() => !stick && readControls()[0] === 0 && !held.size), true)
+  await p.mouse.up()
   if (!testMultiTouch) return
 
   await p.evaluate(() => clear())
@@ -436,5 +481,9 @@ async function checkStick(p: import("playwright").Page, image: (label: string) =
   )
   await touch('touchCancel')
   assert.equal(await p.evaluate(() => stick === null && readControls()[0] === 0), true)
+  await touch('touchStart', { id: 1, x, y })
+  await touch('touchMove', { id: 1, x: 2, y })
+  assert.deepEqual(await p.evaluate(() => [readControls()[0], scrollX, scrollY]), [4, 0, 0])
+  await touch('touchCancel')
   await input.detach()
 }
