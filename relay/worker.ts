@@ -1,3 +1,4 @@
+import * as Effect from 'effect/Effect'
 import { readPlayer, type RelayMessage, type Invitation } from '../web/protocol.ts'
 import { DurableObject } from 'cloudflare:workers'
 
@@ -35,11 +36,12 @@ const deny = (status = 403) => new Response(null, { status })
 const send = (socket: WebSocket, ...data: RelayMessage) => socket.send(JSON.stringify(data))
 const seat = (socket: WebSocket): Seat => socket.deserializeAttachment()
 
-export default {
-  async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+// Keep expected binding failures in the invitation effect. Retrying a
+// partially completed booking could create a second room.
+function route(req: Request, env: Env, ctx: ExecutionContext) {
+  return Effect.gen(function* () {
     const url = new URL(req.url)
     if (req.headers.get('Origin') !== url.origin) return deny()
-    const rooms = (ctx.exports as { Duel: DurableObjectNamespace<Duel> }).Duel
     const creating = url.pathname === '/duels' && req.method === 'POST'
     const name = url.pathname.split('/')[2]
     if (
@@ -52,18 +54,40 @@ export default {
       )
     )
       return deny(404)
+
     const key = req.headers.get('CF-Connecting-IP') || 'local'
-    if (!(await env.INVITES.limit({ key })).success) return deny(429)
-    if (creating) {
-      const rules = req.headers.get('X-Bloodman') || ''
-      if (!version.test(rules)) return deny(400)
-      const room = id()
-      const credentials = await rooms.getByName(room).book(rules)
-      return Response.json({ room, ...credentials } satisfies Invitation, {
-        headers: { 'cache-control': 'no-store' },
-      })
-    }
-    return rooms.getByName(name).fetch(req)
+    const allowance = yield* Effect.tryPromise({
+      try: () => env.INVITES.limit({ key }),
+      catch: () => ({ _tag: 'LimiterUnavailable' }) as const,
+    })
+    if (!allowance.success) return deny(429)
+    const rooms = ctx.exports.Duel
+    const unavailable = () => ({ _tag: 'RoomUnavailable' }) as const
+    if (!creating)
+      return yield* Effect.tryPromise({ try: () => rooms.getByName(name).fetch(req), catch: unavailable })
+    const rules = req.headers.get('X-Bloodman') || ''
+    if (!version.test(rules)) return deny(400)
+    const room = id()
+    const credentials = yield* Effect.tryPromise({
+      try: () => rooms.getByName(room).book(rules),
+      catch: unavailable,
+    })
+    return Response.json({ room, ...credentials } satisfies Invitation, {
+      headers: { 'cache-control': 'no-store' },
+    })
+  })
+}
+
+export default {
+  fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return Effect.runPromise(
+      route(req, env, ctx).pipe(
+        Effect.catchTags({
+          LimiterUnavailable: () => Effect.succeed(deny(503)),
+          RoomUnavailable: () => Effect.succeed(deny(503)),
+        }),
+      ),
+    )
   },
 }
 

@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers'
-import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
+import worker from './worker.ts'
+import { createExecutionContext, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { beforeEach, expect, test } from 'vitest'
 
 let client = 0
@@ -13,6 +14,27 @@ const create = (from = origin) =>
     method: 'POST',
     headers: { 'CF-Connecting-IP': '192.0.2.' + client, Origin: from, 'X-Bloodman': rules },
   })
+test('limiter failures fail closed without disclosing binding errors', async () => {
+  const request = new Request(origin + '/duels', {
+    method: 'POST',
+    headers: { Origin: origin, 'X-Bloodman': rules },
+  })
+  const limit = async () => {
+    throw Error('private upstream details')
+  }
+  const response = await worker.fetch(request, { INVITES: { limit } }, createExecutionContext())
+  expect(response.status).toBe(503)
+  expect(await response.text()).toBe('')
+  const denied = await worker.fetch(
+    request,
+    {
+      INVITES: { limit: async () => ({ success: false }) },
+    },
+    createExecutionContext(),
+  )
+  expect(denied.status).toBe(429)
+})
+
 async function book() {
   const response = await create()
   expect(response.status).toBe(200)
