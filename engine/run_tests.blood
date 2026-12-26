@@ -1,30 +1,68 @@
 namespace bloodman
 
-@derive(Copy)
-priv struct RunModel {}
+// Count wins independently of the checkpoint produced by the engine.
+// Each win earns 250 points. The fourth starts a fresh run.
+@derive(Copy, Eq, Hash)
+priv struct RunState {
+    checkpoint: Checkpoint = Checkpoint {},
+    wins: i32 = 0,
+}
 
-impl verify.Model<Checkpoint, i32> for RunModel {
-    fn init(_m: RunModel, mut out: Vec<Checkpoint>) { out.push(Checkpoint {}) }
-    fn actions(_m: RunModel, _s: Checkpoint, mut out: Vec<i32>) {
-        for result: i32 in 1..4 { out.push(result) }
+@derive(Copy)
+priv enum Outcome { Win, Loss, Draw }
+
+@derive(Copy)
+priv enum RunModel { Game, SkipArena, BankLoss, AdvanceDraw, KeepFinalScore }
+
+impl verify.Model<RunState, Outcome> for RunModel {
+    fn init(_m: RunModel, mut out: Vec<RunState>) { out.push(RunState {}) }
+
+    fn actions(_m: RunModel, _s: RunState, mut out: Vec<Outcome>) {
+        out.push(.Win)
+        out.push(.Loss)
+        out.push(.Draw)
     }
-    fn step(_m: RunModel, s: Checkpoint, result: i32) -> Option<Checkpoint> {
-        .Some(finish(s, result, s.score + 250))
-    }
-    fn check(_m: RunModel, s: Checkpoint, mut broken: Vec<verify.FailureId>) {
-        let won = finish(s, 1, s.score + 250)
-        if won.arena != (s.arena + 1) % 4 || won.score != won.arena * 250 {
-            broken.push(verify.FailureId.invariant("victory", .Custom("wrong arena or total")))
+
+    fn step(model: RunModel, s: RunState, outcome: Outcome) -> Option<RunState> {
+        let result: i32 = match outcome { .Win => 1, .Loss => 2, .Draw => 3 }
+        let total = s.checkpoint.score + (if outcome is .Loss { 10 } else { 250 })
+        let next = finish(s.checkpoint, result, total)
+        // Only negative controls corrupt the actual transition.
+        match model {
+            .Game => {},
+            .SkipArena => if outcome is .Win { next.arena += 1 },
+            .BankLoss => if outcome is .Loss { next.score = total },
+            .AdvanceDraw => if outcome is .Draw { next.arena += 1 },
+            .KeepFinalScore => if outcome is .Win && s.wins == 3 { next.score = total },
         }
-        if finish(s, 2, s.score + 10) != s || finish(s, 3, s.score + 250) != s {
-            broken.push(verify.FailureId.invariant("retry", .Custom("lost checkpoint")))
+        let wins = if outcome is .Win { (s.wins + 1) % 4 } else { s.wins }
+        .Some(RunState { checkpoint: next, wins })
+    }
+
+    fn check(_m: RunModel, s: RunState, mut broken: Vec<verify.FailureId>) {
+        if s.checkpoint.arena != s.wins {
+            broken.push(verify.FailureId.invariant("arena", .Custom("wrong arena")))
+        }
+        if s.checkpoint.score != s.wins * 250 {
+            broken.push(verify.FailureId.invariant("score", .Custom("wrong banked score")))
         }
     }
 }
 
+priv fn explore_run(model: RunModel) -> verify.Proof<Outcome> {
+    let spec = verify.spec<RunModel, RunState, Outcome>(model)
+    spec.try_explore(.{ name: "bloodman" }).verdict
+}
+
 test "one win advances one arena and retries preserve the checkpoint" {
-    let model = verify.spec<RunModel, Checkpoint, i32>(RunModel {})
-    assert model.try_explore(.{ name: "bloodman" }).verdict is .Proved
+    explore_run(.Game).assert_proved()
+}
+
+test "the run model catches broken advancement, retry and finale rules" {
+    verify.breaks("skip", explore_run(.SkipArena), op: .Some("arena")).assert_caught()
+    verify.breaks("loss", explore_run(.BankLoss), op: .Some("score")).assert_caught()
+    verify.breaks("draw", explore_run(.AdvanceDraw), op: .Some("arena")).assert_caught()
+    verify.breaks("finale", explore_run(.KeepFinalScore), op: .Some("score")).assert_caught()
 }
 
 test "only cleared arenas carry points and the fourth win completes the run" {
