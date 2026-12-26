@@ -32,6 +32,9 @@ serve:
 browser:
     node browser.ts
 
+bench:
+    npm run bench
+
 demo:
     node demo.ts
 

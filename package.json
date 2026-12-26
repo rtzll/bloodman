@@ -12,6 +12,7 @@
     "dev": "npm run build:online && node relay/dev.ts",
     "dev:lan": "npm run dev -- --lan",
     "build": "npm run build:online && node relay/build.ts",
+    "bench": "npm run build && node benchmark.ts",
     "check:package": "npm run build && cf deploy --prebuilt --dry-run",
     "deploy": "cf deploy --prebuilt",
     "test:online": "npm run build:online && node relay/browser.ts"
