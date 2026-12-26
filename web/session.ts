@@ -1,4 +1,5 @@
 import * as Effect from 'effect/Effect'
+import * as FiberMap from 'effect/FiberMap'
 import * as Result from 'effect/Result'
 import { readInvitation, readRelay, type PlayerMessage, type RelayMessage } from './protocol.ts'
 
@@ -71,29 +72,26 @@ export function duelSession(options: Options, net: Network): Effect.Effect<never
       const host = options.guest ? undefined : yield* book(options.rules, net)
       const { room, key } = options.guest ?? host!
       let ticket = options.guest?.ticket
-      const run = Effect.runCallbackWith(yield* Effect.context())
       const visibility = net.visibility
       let socket: ReturnType<Network['open']> | undefined
       let connected = false
       let recovering = false
       let closed = false
       type Timer = 'retry' | 'handshake' | 'deadline' | 'label'
-      const timers = new Map<Timer, () => void>()
+      // Reusing a key replaces that timer. The session scope cancels all
+      // remaining work, including timers started by socket callbacks.
+      const timers = yield* FiberMap.make<Timer, void, never>()
+      const schedule = yield* FiberMap.runtime(timers)()
       function cancel(id: Timer) {
-        timers.get(id)?.()
-        timers.delete(id)
+        Effect.runFork(FiberMap.remove(timers, id))
       }
       function after(id: Timer, ms: number, action: () => void) {
-        cancel(id)
-        timers.set(
+        schedule(
           id,
-          run(
-            Effect.sleep(ms).pipe(
-              Effect.map(() => {
-                timers.delete(id)
-                if (!closed) action()
-              }),
-            ),
+          Effect.sleep(ms).pipe(
+            Effect.map(() => {
+              if (!closed) action()
+            }),
           ),
         )
       }
@@ -112,7 +110,6 @@ export function duelSession(options: Options, net: Network): Effect.Effect<never
         Effect.sync(() => {
           closed = true
           unsubscribe?.()
-          for (const id of timers.keys()) cancel(id)
           detach(true)
         }),
       )

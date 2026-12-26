@@ -113,6 +113,25 @@ export function trial() {
 }
 
 const checks = Effect.gen(function* () {
+  // A new waiting label replaces the old one. Leaving interrupts the
+  // pending label and handshake even when neither has fired yet.
+  {
+    const t = trial()
+    const fiber = yield* t.session()
+    const labels: string[] = []
+    t.channel.waitingLabel(() => labels.push('old'))
+    yield* TestClock.adjust(300)
+    t.channel.waitingLabel(() => labels.push('new'))
+    yield* TestClock.adjust(499)
+    assert.equal(labels.length, 0)
+    yield* TestClock.adjust(1)
+    assert.deepEqual(labels, ['new'])
+    t.channel.waitingLabel(() => labels.push('late'))
+    yield* Fiber.interrupt(fiber)
+    yield* TestClock.adjust(16000)
+    assert.deepEqual(labels, ['new'])
+    t.assertClean()
+  }
   // The host publishes the invitation once. A settled result is terminal
   // if that seat disconnects before the rematch.
   {
