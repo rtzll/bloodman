@@ -96,7 +96,7 @@ for (const [browser, width, height, touch] of [
     await p.waitForTimeout(140)
     assert.equal(await p.evaluate(() => s[0]), tick)
     await p.click('#go')
-    await p.waitForFunction(() => s[1] === 10, null, { timeout: 4500 })
+    await p.waitForFunction(() => s[1] === 10)
     await image('splash')
     await p.waitForFunction(() => s[720 + 17] === 0)
     assert(
@@ -151,10 +151,17 @@ for (const [browser, width, height, touch] of [
     await p.click('#again')
     assert.deepEqual(await p.evaluate(() => [s[1], mode, best]), [0, 'running', 10])
     const finish = async () => {
-      await p.evaluate(() => {
+      const ending = await p.evaluate(() => {
         for (let i = 0; i < 5400 && mode === 'running'; i++) advance()
+        return [mode, s[0]]
       })
-      await p.waitForFunction(() => mode === 'over', null, { timeout: 3500 })
+      assert.equal(ending[0], 'ending')
+      // Check the actual hold on the simulation clock. Software rendering
+      // can take longer than the animation itself on a hosted runner.
+      await p.waitForFunction(() => mode === 'over')
+      const [tick, duration, target] = await p.evaluate(() => [s[0], sinceHit(), reduce.matches ? 0.36 : 1])
+      assert.equal(tick, ending[1])
+      assert(duration >= target && duration <= target + 0.12)
     }
     await finish()
     assert.deepEqual(await p.evaluate(() => [s[2], saved.length, $('go').textContent]), [2, 1, 'Retry Pulse'])

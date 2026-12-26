@@ -34,6 +34,8 @@ jobs:
           for arena in 0 1 2 3; do
             node simulate.mjs 32 "$arena"
           done
-      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - id: browsers
+        run: npx playwright install --with-deps --only-shell chromium webkit
       - run: npm run test:browser
-      - run: npm run test:online
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: npm run test:online
