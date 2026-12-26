@@ -22,6 +22,9 @@ for (const [browser, width, height, touch] of [
     await p.goto(url)
     await p.waitForFunction(() => typeof mode !== 'undefined' && mode === 'ready')
     await p.evaluate(() => document.fonts.ready)
+    assert(await p.evaluate(() => Array.from(document.fonts).some(
+      (font) => font.family === 'OpenMono' && font.status === 'loaded',
+    )), 'the embedded game font must load from the offline file')
     const image = (label: string) => p.screenshot({ path: 'target/' + width + '-' + label + '.png' })
     const buttons = () =>
       p

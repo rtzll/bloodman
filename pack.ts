@@ -35,7 +35,7 @@ function libraries(online: boolean) {
 export function gamePage(online = false) {
   return read('web/page.html')
     .replace('@ICON@', data('web/favicon.svg'))
-    .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))
+    .replace('@FONT@', data('assets/openmono-game.woff2'))
     .replace('@CSS@', () => read('web/style.css'))
     .replace('@LICENSES@', () =>
       [
