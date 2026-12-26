@@ -438,20 +438,39 @@ try {
   for (const p of both) assert.equal(await p.textContent('.preview'), 'You 1 – 1 Friend')
   console.log('Matched snapshots, rematch with reversed winner and no campaign changes')
   if (!live && process.argv.includes('--series')) {
-    // Let red plant at spawn. Keep both seats and the same relay for round eleven.
+    // Split the next two rounds, draw at 2–2, then play the decider again.
+    // The players keep their seats when they agree to a new series.
     await white.setViewportSize({ width: 320, height: 568 })
-    for (let number = 3; number <= 11; number++) {
-      if (number !== 11) await red.click('#go')
-      await white.getByText(number === 11 ? 'Accept series' : 'Accept rematch', { exact: true }).tap()
+    for (const [number, loser, arena] of [
+      [3, red, 'Clot'],
+      [4, white, 'Systole'],
+      [5, null, 'Pulse'],
+      [5, red, 'Pulse'],
+      [1, red, 'Pulse'],
+    ] as const) {
+      if (!loser) {
+        // Both players plant at spawn on tick one, regardless of network delay.
+        for (const p of both) await p.evaluate(() => {
+          const tick = advance
+          window.advance = () => {
+            window.advance = tick
+            plant()
+            tick()
+          }
+        })
+      }
+      if (number !== 1) await red.click('#go')
+      await white.getByText(number === 1 ? 'Accept series' : 'Accept rematch', { exact: true }).tap()
       await Promise.all(both.map((p) => wait(p, 'running')))
-      if (number === 11) {
-        for (const p of both) {
-          assert.equal(await p.textContent('#stage-name'), 'Pulse')
+      for (const p of both) {
+        assert.equal(await p.textContent('#stage-name'), arena)
+        if (number === 1) {
           assert.deepEqual(await p.locator('.wins').evaluateAll((els) => els.map(e => e.ariaLabel)), ['0 wins', '0 wins'])
         }
       }
-      await red.keyboard.press('Space')
-      if (number === 10) {
+      if (loser) await loser.keyboard.press('Space')
+      const decider = number === 5 && loser
+      if (decider) {
         // The first player can skip and offer another series while their
         // friend is still watching. Only the local clock should advance.
         await Promise.all(both.map((p) => p.waitForFunction(() => !!finale, null, timeout)))
@@ -489,10 +508,20 @@ try {
         )
         assert(clean)
       }
-      if (number === 10) {
+      if (!loser) {
+        for (const p of both) {
+          assert.equal(await p.textContent('#message h2'), 'Draw')
+          assert.equal(await p.textContent('.preview'), 'You 2 – 2 Friend')
+          assert.equal(await p.textContent('#go'), 'Rematch')
+        }
+        console.log('Draw at 2–2 kept the score and final arena')
+      }
+      if (decider) {
         assert.equal(await white.textContent('#message h2'), 'Still friends?')
-        assert.equal(await white.textContent('.preview'), 'You 9 – 1 Friend')
-        await photo(white, 'ten')
+        assert.equal(await white.textContent('.preview'), 'You 3 – 2 Friend')
+        await photo(white, 'five')
+      } else {
+        assert.equal(await white.textContent('.round-label'), 'Round ' + number + ' · Best of 5')
       }
     }
     console.log('Both players opted into a fresh series in the same room')

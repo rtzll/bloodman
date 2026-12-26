@@ -131,11 +131,11 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
 | `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
 | `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
-| `npm run test:duels` | Two Wasm instances compared against a third instance and the replay, then six network profiles |
+| `npm run test:duels` | All 20 best-of-five winning orders with up to two draws before each point, two Wasm players checked against a reference and replay, and six network profiles |
 | `npm run check:release` | Build both pages and the relay, typecheck, run `npm test` and check duels. CI passes `-- 256` for 256 seeds per network profile. |
 | `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
-| `npm run test:online -- --series` | All ten rounds, one player skipping the ending while the other watches, and a fresh series in the same room |
+| `npm run test:online -- --series` | A best of five with a draw at 2–2, a 3–2 finish, one player skipping the ending while the other watches, and a fresh series in the same room |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
 The [session tests](../session-test.ts) run the production connection code against a simulated socket and browser visibility events. Effect’s test clock advances through deadlines without waiting for wall time. [Tear](../session-property.ts) uses seed `20261226` by default. Try `PBT_SEED=42 PBT_MAX_RUNS=1000 npm run test:session` for another sequence. To repeat a failure, set `PBT_REPLAY` to the printed token and run `node session-property.ts`. Tear is a development dependency. Players need only a browser.

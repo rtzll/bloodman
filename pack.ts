@@ -7,6 +7,9 @@ export const engineFile = 'duel-' + build + '.wasm'
 // links and duel handshakes compatible. New binaries default to a new ID.
 const compatible = ['22231af61592b310', '07d92999a0dd0f86']
 const rules = compatible.includes(build) ? '9fc9774cbef5d3aa' : build
+// Series scoring determines the next arena. Keep older duel clients out
+// of the same room without invalidating single-round replay links.
+const duelRules = createHash('sha256').update(rules + ':best-of-five').digest('hex').slice(0, 16)
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 
@@ -83,6 +86,7 @@ export function gamePage(online = false) {
     .replace('@CODE@', () =>
       [
         'const rules="' + rules + '";',
+        ...(online ? ['const duelRules="' + duelRules + '";'] : []),
         libraries(online),
         'const {Platform,Slot,Actor,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,loadQR} = Bloodman;' : '',

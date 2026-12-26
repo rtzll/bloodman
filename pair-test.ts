@@ -3,19 +3,53 @@ import { readFileSync } from 'node:fs'
 import { DuelSeries, PairTimeline } from './web/pair.ts'
 import { stateWords, encodeMatch, decodeMatch, newRound, finishRound } from './web/replay.ts'
 
-const series = new DuelSeries()
-for (let round = 0; round < 20; round++) {
-  series.start(round)
-  series.start(round) // reconnect
-  assert.equal(series.last, round % 10 === 9)
-  if (round % 10 === 0) assert.deepEqual(series.wins, [0, 0])
-  const winner = round < 10 ? (round % 3) + 1 : 2
-  series.finish(round, winner)
-  series.finish(round, winner)
-  if (round === 9) assert.deepEqual(series.wins, [4, 3])
+// Every winning order, with zero, one or two draws before each point.
+function* bestOfFive(red = 0, white = 0): Generator<number[]> {
+  if (red === 3 || white === 3) {
+    yield []
+    return
+  }
+  for (const winner of [1, 2]) {
+    const rest = winner === 1 ? bestOfFive(red + 1, white) : bestOfFive(red, white + 1)
+    for (const tail of rest) {
+      yield [winner, ...tail]
+      yield [3, winner, ...tail]
+      yield [3, 3, winner, ...tail]
+    }
+  }
 }
-assert.deepEqual(series.wins, [0, 10])
-assert.deepEqual(new DuelSeries().wins, [0, 0])
+
+// Keep the room open across series. Only one seat sees duplicate events.
+const seats = [new DuelSeries(), new DuelSeries()]
+let wireRound = 0
+let seriesCount = 0
+for (const results of bestOfFive()) {
+  const score = [0, 0]
+  let number = 1
+  for (const [i, winner] of results.entries()) {
+    for (const seat of seats) seat.start(wireRound)
+    seats[1].start(wireRound) // reconnect
+    for (const seat of seats) {
+      assert.deepEqual(seat.wins, score)
+      assert.equal(seat.number, number)
+      assert.equal(seat.complete, false)
+      seat.finish(wireRound, winner)
+    }
+    seats[1].finish(wireRound, winner)
+    seats[1].start(wireRound) // stale reconnect after the result
+    if (winner !== 3) score[winner - 1]++
+    for (const seat of seats) {
+      assert.deepEqual(seat.wins, score)
+      assert.equal(seat.number, number)
+      assert.equal(seat.complete, i === results.length - 1)
+    }
+    if (winner !== 3) number++
+    wireRound++
+  }
+  seriesCount++
+}
+assert.equal(seriesCount, 3456) // 2 sweeps, 6 four-round and 12 five-round orders, each with 3 choices per point
+console.log(seriesCount, 'best-of-five series passed across', wireRound, 'boards')
 
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function device() {

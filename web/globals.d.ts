@@ -2,7 +2,7 @@
 // The packer places these exports ahead of the game and its capture hooks.
 type Round = import('./replay.ts').Round
 declare const Platform: typeof import('./platform.ts')
-declare const rules: string, foley: string[]
+declare const rules: string, duelRules: string, foley: string[]
 declare const { Slot, Actor, stateWords }: typeof import('./snapshot.ts')
 declare const {
   maxTicks,

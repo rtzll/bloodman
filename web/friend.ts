@@ -113,7 +113,7 @@ function installDuel() {
         const counter = document.createElement('span')
         counter.className = 'wins'
         counter.setAttribute('aria-label', wins + (wins === 1 ? ' win' : ' wins'))
-        counter.innerHTML = numerals[Math.floor(wins / 10)] + numerals[wins % 10]
+        counter.innerHTML = numerals[wins]
         const label = row.previousElementSibling!
         label.replaceChildren(playerLabel(id), counter)
       })
@@ -138,7 +138,7 @@ function installDuel() {
       cancelConnection = startDuel(
         {
           guest,
-          rules,
+          rules: duelRules,
           onOpen: (connection) => {
             channel = connection
           },
@@ -266,7 +266,7 @@ function installDuel() {
         series.finish(round, s[Slot.RESULT])
         tally()
         phase = 'confirmed'
-        if (series.last && !reduce.matches) stillFriends()
+        if (series.complete && !reduce.matches) stillFriends()
         else if (mode === 'over') result()
       } else if (op === 'again' && phase === 'confirmed') {
         phase = 'offered'
@@ -327,10 +327,10 @@ function installDuel() {
     function result() {
       if (phase === 'playing') return
       const accepted = phase !== 'checking'
-      const { number, length, wins, last } = series
+      const { number, bestOf, wins, complete } = series
       const winner = s[Slot.RESULT] === 3 ? 'Draw' : s[Slot.RESULT] === seat + 1 ? 'You win' : 'Friend wins'
-      const title = last && accepted ? 'Still friends?' : winner
-      const label = last && accepted ? 'Round ' + number + ' · ' + winner : 'Round ' + number + '/' + length
+      const title = complete ? 'Still friends?' : winner
+      const label = 'Round ' + number + ' · ' + (complete ? winner : 'Best of ' + bestOf)
       const score = 'You ' + wins[seat] + ' – ' + wins[1 - seat] + ' Friend'
       $('message').innerHTML =
         '<div class="round-label">' +
@@ -342,8 +342,8 @@ function installDuel() {
       $('go').disabled = !canRematch()
       $('go').textContent = {
         checking: 'Checking…',
-        confirmed: last ? 'New series' : 'Rematch',
-        offered: last ? 'Accept series' : 'Accept rematch',
+        confirmed: complete ? 'New series' : 'Rematch',
+        offered: complete ? 'Accept series' : 'Accept rematch',
         requested: 'Waiting…',
       }[phase]
       $('copy').textContent = 'Copy replay'

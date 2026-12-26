@@ -8,7 +8,7 @@ import { DuelSeries } from './web/pair.ts'
 
 // Generate event orderings around the real transport. The model knows which
 // seat owns the connection, but never reproduces its timer implementation.
-const action = gen.constantFrom('drop', 'hide', 'show', 'late', 'input', 'retry', 'rematch', 'leave')
+const action = gen.constantFrom('drop', 'hide', 'show', 'late', 'input', 'retry', 'rematch', 'draw', 'leave')
 const actions = gen.array(action, { minLength: 2, maxLength: 32 })
 const run = property(actions, async (steps) => {
   const scenario = Effect.gen(function* () {
@@ -16,6 +16,7 @@ const run = property(actions, async (steps) => {
     const fiber = yield* t.session()
     const stale: (() => void)[] = []
     const series = new DuelSeries()
+    let points = 0
     let round = 0
     let delivered = 0
     let stopped = false
@@ -52,11 +53,15 @@ const run = property(actions, async (steps) => {
       } else if (ws.readyState === 1 && step === 'input') {
         ws.packet('keys', round, 0, '2')
         delivered++
-      } else if (ws.readyState === 1 && step === 'rematch') {
+      } else if (ws.readyState === 1 && (step === 'rematch' || step === 'draw')) {
         ws.packet('done')
-        series.finish(round, 2)
-        series.finish(round, 2)
-        assert.deepEqual(series.wins, [0, (round % 10) + 1])
+        const winner = step === 'draw' ? 3 : 2
+        series.finish(round, winner)
+        series.finish(round, winner)
+        if (winner === 2) points++
+        assert.deepEqual(series.wins, [0, points])
+        assert.equal(series.complete, points === 3)
+        if (points === 3) points = 0
         t.channel.send('again', round)
         assert.equal(ws.sent.at(-1), JSON.stringify(['again', round]))
         ws.packet('sync', ++round, 3, false, true)
@@ -74,6 +79,8 @@ const run = property(actions, async (steps) => {
         if (!t.visibility.hidden && (step === 'retry' || step === 'show'))
           assert.equal(t.current.readyState, 1)
       }
+      assert.equal(series.number, points + 1)
+      assert.deepEqual(series.wins, [0, points])
       assert.equal(t.packets.length, delivered)
     }
     yield* Fiber.interrupt(fiber)
@@ -86,6 +93,7 @@ const run = property(actions, async (steps) => {
   await Effect.runPromise(Effect.provide(scenario, TestClock.layer()))
 })
   .example([['drop', 'retry', 'late', 'input', 'rematch', 'hide', 'show', 'late', 'leave', 'retry']])
+  .example([['rematch', 'rematch', 'draw', 'drop', 'retry', 'late', 'draw', 'rematch', 'rematch']])
   .example([['hide', 'show', 'hide', 'leave', 'show', 'late']])
 const report = await run.check({
   name: 'duel transport',

@@ -1,24 +1,25 @@
 import { maxTicks, packetPattern } from './commands.ts'
 import { Slot } from './snapshot.ts'
 
-// Round IDs on the wire keep increasing across series. A reconnect can
-// prepare the same round again, but only a matched pair of checksums scores.
+// The relay counts every board, even draws. Only wins advance the arena.
+// Reconnecting can prepare the same board again without changing the score.
 export class DuelSeries {
+  readonly bestOf = 5
   number = 1
-  length = 10
-  wins = [0, 0]
-  confirmed = -1
+  readonly wins = [0, 0]
+  private confirmed = -1
   start(round: number) {
-    this.number = (round % this.length) + 1
-    if (this.number === 1 && round > this.confirmed) this.wins.fill(0)
+    if (round !== this.confirmed + 1) return
+    if (this.complete) this.wins.fill(0)
+    this.number = this.wins[0] + this.wins[1] + 1
   }
   finish(round: number, winner: number) {
     if (round !== this.confirmed + 1) return
     this.confirmed = round
     if (winner !== 3) this.wins[winner - 1]++
   }
-  get last() {
-    return this.number === this.length
+  get complete() {
+    return this.wins.some((wins) => wins > this.bestOf / 2)
   }
 }
 
