@@ -16,10 +16,8 @@ let clock = 0,
   dirty = true,
   ended = 0,
   lastDraw = -1
-try {
-  best = Number(localStorage.bloodmanBest) || 0
-  soundOn = localStorage.bloodmanSound !== 'off'
-} catch {}
+best = Number(Platform.load('bloodmanBest')) || 0
+soundOn = Platform.load('bloodmanSound') !== 'off'
 // An online build installs the invite controls. The standalone file has
 // no WebSocket code and can still play a recorded two-player tape.
 let friend: FriendSession | null = null
@@ -33,17 +31,13 @@ let saved: Round[] | null = null,
   recording: Round,
   replayInput: ReturnType<typeof playback> | null = null,
   shared = false
-try {
-  saved = decodeMatch(localStorage.bloodmanReplay, rules)
-} catch {}
+saved = decodeMatch(Platform.load('bloodmanReplay'), rules)
 if (location.hash.startsWith('#watch=')) {
-  try {
-    const linked = decodeMatch(atob(location.hash.slice(7)), rules)
-    if (linked) {
-      saved = linked
-      shared = true
-    }
-  } catch {}
+  const linked = decodeMatch(Platform.link(location.hash.slice(7)), rules)
+  if (linked) {
+    saved = linked
+    shared = true
+  }
   if (!shared) {
     $('unavailable').hidden = false
     saved = null
@@ -57,9 +51,7 @@ const digits = (n: number) => String(min(999999, max(0, round(n)))).padStart(6, 
 function update() {
   if (!replayInput && s[1] > best) {
     best = s[1]
-    try {
-      localStorage.bloodmanBest = best
-    } catch {}
+    Platform.save('bloodmanBest', String(best))
   }
   display($('score'), s[1])
   display($('best'), best)
@@ -187,12 +179,7 @@ async function copyReplay() {
   if (!saved || !shareable) return
   const url = new URL(location.href)
   url.hash = 'watch=' + btoa(encodeMatch(rules, saved))
-  try {
-    await navigator.clipboard.writeText(url.href)
-    $('copy').textContent = 'Copied'
-  } catch {
-    window.prompt('Copy replay link', url.href)
-  }
+  if (await Platform.copy(url.href, 'Copy replay link')) $('copy').textContent = 'Copied'
 }
 function reset() {
   if (shared) {
@@ -305,9 +292,7 @@ function help() {
 }
 function mute() {
   soundOn = !soundOn
-  try {
-    localStorage.bloodmanSound = soundOn ? 'on' : 'off'
-  } catch {}
+  Platform.save('bloodmanSound', soundOn ? 'on' : 'off')
   if (soundOn) unlock()
   else cutPhrase()
   if (master) {
@@ -417,9 +402,7 @@ function advance() {
 }
 function remember() {
   saved = [recording]
-  try {
-    localStorage.bloodmanReplay = encodeMatch(rules, saved)
-  } catch {}
+  Platform.save('bloodmanReplay', encodeMatch(rules, saved))
 }
 function loop(now: number) {
   const dt = min(0.12, max(0, (now - last) / 1000))
@@ -508,7 +491,7 @@ function away() {
   clear()
   if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
-  if (audio?.state === 'running' && audio instanceof AudioContext) audio.suspend().catch(() => {})
+  if (audio?.state === 'running' && audio instanceof AudioContext) void Platform.changeAudio(audio.suspend.bind(audio))
 }
 window.addEventListener('blur', away)
 document.addEventListener('visibilitychange', () => {

@@ -1,6 +1,7 @@
 // The offline page is a classic script so it can also run from file://.
 // The packer places these exports ahead of the game and its capture hooks.
 type Round = import('./replay.ts').Round
+declare const Platform: typeof import('./platform.ts')
 declare const rules: string, binary: string, foley: string
 declare const { stateWords, maxTicks, newRound, recordInput, playback, finishRound, previousRules, encodeMatch, decodeMatch }: typeof import('./replay.ts')
 declare const { StickIntent }: typeof import('./steering.ts')

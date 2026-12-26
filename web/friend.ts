@@ -65,20 +65,13 @@ function installDuel() {
       for (let j = 0; j < n; j++) if (code.isDark(i, j)) c.fillRect(32 + j * 8, 32 + i * 8, 8, 8)
     $('duplicate').textContent = 'Copy link'
     $('duplicate').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(link)
+      if (await Platform.copy(link, 'Copy invitation')) {
         $('duplicate').textContent = 'Copied'
         interfaceCue('ready', 'copy')
-      } catch {
-        window.prompt('Copy invitation', link)
       }
     }
     $('share').onclick = async () => {
-      try {
-        await navigator.share({ title: 'Bloodman', url: link })
-      } catch (e) {
-        if (!(e instanceof DOMException) || e.name !== 'AbortError') $('duplicate').click()
-      }
+      if (await Platform.share(link) === 'copy') $('duplicate').click()
     }
     show('Challenge a friend', '', 'copy')
     $('duplicate').focus()

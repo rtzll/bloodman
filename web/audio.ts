@@ -134,8 +134,11 @@ function warmAudio(i = 0) {
 
 function unlock() {
   if (!soundOn) return
-  if (!audio && window.AudioContext) setup(new AudioContext({ latencyHint: 'interactive' }))
-  if (audio?.state === 'suspended') audio.resume().catch(() => {})
+  if (!audio && window.AudioContext) {
+    const context = Platform.audioContext()
+    if (context) setup(context)
+  }
+  if (audio?.state === 'suspended') void Platform.changeAudio(audio.resume.bind(audio))
 }
 function play(kind: number, pan = 0, rate = 1, vol = 1, delay = 0) {
   if (!audio || !soundOn) return

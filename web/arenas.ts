@@ -9,25 +9,14 @@ const arenaParam = new URL(location.href).searchParams.get('arena')
 const practice = arenas.findIndex(([name]) => name.toLowerCase() === arenaParam)
 function loadCheckpoint() {
   if (practice >= 0) return { arena: practice, score: 0 }
-  try {
-    const saved = JSON.parse(localStorage.bloodmanArena ?? 'null')
-    // Earlier versions stored just the arena number.
-    const { arena, score } = typeof saved === 'number' ? { arena: saved, score: 0 } : saved ?? {}
-    if (Number.isInteger(arena) && arenas[arena] && Number.isInteger(score) && score >= 0 && score <= 999999)
-      return { arena, score }
-  } catch {}
-  return { arena: 0, score: 0 }
+  return Platform.progress()
 }
 let checkpoint = loadCheckpoint()
 function finishArena() {
   if (s[2] !== 1) return
   // Blood retains the final score on the board and returns the next start separately.
   checkpoint = { arena: s[31], score: s[32] }
-  if (practice < 0) {
-    try {
-      localStorage.bloodmanArena = JSON.stringify(checkpoint)
-    } catch {}
-  }
+  if (practice < 0) Platform.save('bloodmanArena', JSON.stringify(checkpoint))
 }
 function drawArena(t: number) {
   if (s[5] === 1) drawCurrent(t)

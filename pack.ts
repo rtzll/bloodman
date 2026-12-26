@@ -15,7 +15,10 @@ function libraries(online: boolean) {
   if (online) sources.push('pair', 'protocol')
   const result = buildSync({
     stdin: {
-      contents: sources.map((name) => "export * from './web/" + name + ".ts'").join('\n'),
+      contents: [
+        "export * as Platform from './web/platform.ts'",
+        ...sources.map((name) => "export * from './web/" + name + ".ts'"),
+      ].join('\n'),
       resolveDir: process.cwd(),
     },
     format: 'iife',
@@ -49,7 +52,7 @@ export function gamePage(online = false) {
       [
         'const rules="' + build + '";',
         libraries(online),
-        'const {stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
+        'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,readRelay} = Bloodman;' : '',
         'const binary="' + data('web/duel.wasm') + '";',
         'const foley="' + data('assets/foley.pcm') + '";',
