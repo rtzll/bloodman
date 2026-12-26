@@ -26,6 +26,7 @@ jobs:
           git diff --exit-code -- index.html
       - run: npm run typecheck
       - run: npm test
+      - run: node session-test.ts
       - run: node pair-test.ts
       - run: node network-test.ts 256
       - run: npm run check:relay
