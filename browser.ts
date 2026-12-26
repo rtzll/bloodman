@@ -6,12 +6,19 @@ import { mkdir, readFile } from 'node:fs/promises'
 await mkdir('target', { recursive: true })
 const originalPCM = (await readFile('assets/foley.pcm')).toString('base64')
 const url = new URL('index.html?seed=1', import.meta.url).href
-for (const [browser, width, height, touch] of [
+// One WebKit and one Chromium viewport per CI job. Local runs cover all four.
+const orientation = process.argv[2]
+const viewports = [
   [chromium, 1440, 900, false],
   [webkit, 390, 844, true],
   [webkit, 844, 390, true],
   [chromium, 320, 568, true],
-] as const) {
+] as const
+const selected = viewports.filter(([, width, height]) =>
+  orientation === undefined || orientation === (width > height ? 'landscape' : 'portrait'),
+)
+assert(selected.length, 'Expected portrait or landscape')
+for (const [browser, width, height, touch] of selected) {
   const b = await browser.launch()
   try {
     const p = await b.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch })

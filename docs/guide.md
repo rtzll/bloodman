@@ -140,6 +140,8 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 
 The [session tests](../session-test.ts) run the production connection code against a simulated socket and browser visibility events. Effect’s test clock advances through deadlines without waiting for wall time. [Tear](../session-property.ts) uses seed `20261226` by default. Try `PBT_SEED=42 PBT_MAX_RUNS=1000 npm run test:session` for another sequence. To repeat a failure, set `PBT_REPLAY` to the printed token and run `node session-property.ts`. Tear is a development dependency. Players need only a browser.
 
+GitHub Actions runs the release checks, portrait tests, landscape tests and multiplayer tests in parallel. Each orientation covers Chromium and WebKit. Run `node browser.ts portrait` or `node browser.ts landscape` to reproduce one group. `npm run test:browser` runs both groups and the arena checks. When upgrading Playwright, update the [container tag and digest](../.github/workflows/test.yml) to match the locked version.
+
 The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.
 
 ### Hosting

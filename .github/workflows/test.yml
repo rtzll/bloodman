@@ -19,7 +19,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline
       - run: npm run check:release -- 256
       - name: Check that the offline page matches the shipped Wasm and browser sources
         run: git diff --exit-code -- index.html
@@ -30,8 +30,32 @@ jobs:
           for arena in 0 1 2 3; do
             node simulate.ts 32 "$arena"
           done
-      - id: browsers
-        run: npx playwright install --with-deps --only-shell chromium webkit
-      - run: npm run test:online -- --paint-on-demand
-      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        run: npm run test:browser
+
+  browsers:
+    name: Browser / ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [portrait, landscape, multiplayer]
+    container:
+      # Match the Playwright version in package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --shm-size=1g
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --prefer-offline
+      # The web job checks that the committed offline build is current.
+      - if: matrix.suite != 'multiplayer'
+        run: node browser.ts ${{ matrix.suite }}
+      - if: matrix.suite == 'portrait'
+        run: node arenas.ts
+      - if: matrix.suite == 'multiplayer'
+        run: npm run test:online -- --paint-on-demand
