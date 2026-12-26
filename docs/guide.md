@@ -131,6 +131,8 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
+The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.
+
 ### Hosting
 
 The Worker serves the game and its share card. The game opens same-origin WebSockets under `/duels/`. To host your own copy, set the Worker name and domain in [cloudflare.config.ts](../cloudflare.config.ts) to your own before building. Run `npm run check:package` to prepare and inspect the bundle. After checking your Cloudflare account and domain, `npm run deploy` publishes that bundle.

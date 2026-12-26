@@ -8,6 +8,7 @@ import project from '../cloudflare.config.ts'
 
 // Only an explicit manual smoke test opens two real, short-lived invitations.
 const live = process.argv.includes('--live')
+const paintOnDemand = !live && process.argv.includes('--paint-on-demand')
 const relay = live ? null : localRelay(0)
 const url = live ? `https://${project.worker.domains[0]}/` : (await relay.ready).href
 const desk = await chromium.launch()
@@ -119,6 +120,21 @@ try {
   await white.waitForSelector('#join')
   await photo(white, 'join')
   assert.equal(await white.evaluate(() => !!window.peerSocket), false)
+  // Two software canvases on the same runner can block packet processing
+  // for longer than the 200 ms outage we're trying to inject. Paint the
+  // running board on demand in CI. Intro, results, offline tests and the
+  // entire default and --live checks keep their normal rendering.
+  if (paintOnDemand) {
+    for (const p of both) {
+      await p.evaluate(() => {
+        const paint = draw
+        draw = (t) => {
+          if (mode !== 'running') paint(t)
+        }
+        window.paintBoard = () => paint(clock)
+      })
+    }
+  }
   // Suspend just the phone's animation past the old four-second stall
   // timeout. The other player must stay on tick zero with the socket open.
   await white.evaluate(() => {
@@ -157,6 +173,7 @@ try {
   assert.equal(await white.textContent('#stage-number'), 'You · White')
   assert.equal(await red.textContent('#rival b'), 'Friend')
   assert.equal(await white.textContent('#rival b'), 'You')
+  if (paintOnDemand) await white.evaluate(() => window.paintBoard())
   await photo(white, 'live')
 
   // Simulate head-of-line blocking without closing either socket. Keep
@@ -203,8 +220,15 @@ try {
   await red.evaluate(() => window.lateClose({ code: 1006 }))
   assert.equal(await red.evaluate(() => mode), 'running')
   console.log('Resumed both players before the stale socket finished closing')
+  await white.evaluate(() => {
+    $('plant').addEventListener('pointerdown', () => {
+      window.plantTap = [mode, s[0], planting]
+    }, { once: true })
+  })
   await red.keyboard.down('ArrowRight')
   await white.locator('#plant').tap()
+  const tap = await white.evaluate(() => window.plantTap)
+  assert(tap && tap[0] === 'running' && tap[2] > 0, 'plant input after reconnect: ' + JSON.stringify(tap))
   await red.waitForFunction(() => s[8] === 17 || s[8] === 18, null, timeout)
   await red.keyboard.up('ArrowRight')
   // Reconnect rolls both players back to their last shared tick. Let the

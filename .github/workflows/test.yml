@@ -36,6 +36,6 @@ jobs:
           done
       - id: browsers
         run: npx playwright install --with-deps --only-shell chromium webkit
-      - run: npm run test:browser
+      - run: npm run test:online -- --paint-on-demand
       - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        run: npm run test:online
+        run: npm run test:browser
