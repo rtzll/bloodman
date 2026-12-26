@@ -2,12 +2,13 @@
 // Validate the shape at receipt. Each side still enforces phase and tape order.
 import * as S from 'effect/Schema'
 import * as Result from 'effect/Result'
+import { maxTicks, packetPattern } from './commands.ts'
 
 const round = S.Int.check(S.isGreaterThanOrEqualTo(0))
-const tick = S.Int.check(S.isBetween({ minimum: 0, maximum: 5100 }))
+const tick = S.Int.check(S.isBetween({ minimum: 0, maximum: maxTicks }))
 const seed = S.Int.check(S.isBetween({ minimum: 0, maximum: 65535 }))
 const key = S.String.check(S.isPattern(/^[0-9a-f]{32}$/))
-const keys = S.Tuple([S.Literal('keys'), round, tick, S.String.check(S.isPattern(/^[0-48-9abc]{1,6}$/))])
+const keys = S.Tuple([S.Literal('keys'), round, tick, S.String.check(S.isPattern(packetPattern))])
 const echo = S.Tuple([S.Literal('echo'), round, S.Int.check(S.isBetween({ minimum: 0, maximum: 2 }))])
 const rtt = S.Int.check(S.isGreaterThanOrEqualTo(0))
 const invitation = S.Struct({ room: key, host: key, invite: key })

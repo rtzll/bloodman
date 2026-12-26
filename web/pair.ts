@@ -1,3 +1,5 @@
+import { maxTicks, packetPattern } from './commands.ts'
+
 // Round IDs on the wire keep increasing across series. A reconnect can
 // prepare the same round again, but only a matched pair of checksums scores.
 export class DuelSeries {
@@ -26,9 +28,10 @@ export function startWait(seat: number, rtts?: readonly number[]) {
   return Math.min(100, Math.max(0, (rtts[1 - seat] - rtts[seat]) / 2))
 }
 
-// Inputs are compact hex digits (direction + plant bit), indexed by tick.
+const predictionLimit = 12
+
 // Keep the full tape on each device and only one confirmed Wasm snapshot.
-// Rendering and local input cues can lead by 12 ticks. The effect callback
+// Rendering and local input cues can lead by a few ticks. The effect callback
 // only runs once, after both commands for a tick are known.
 export class PairTimeline {
   readonly seat: number
@@ -63,17 +66,17 @@ export class PairTimeline {
     return this.tracks[1 - this.seat]
   }
   get canStep() {
-    return !this.confirmed[2] && this.local.length < this.tick + 12 && this.local.length < 5100
+    return !this.confirmed[2] && this.local.length < this.tick + predictionLimit && this.local.length < maxTicks
   }
   // Estimate the age of the newest command in ticks, excluding older
   // commands batched with it. An isolated outage should not set the pace.
   tune(rtts?: readonly number[]) {
-    if (rtts) this.latency = Math.min(12, ((rtts[0] + rtts[1]) / 2) * (60 / 1000))
+    if (rtts) this.latency = Math.min(predictionLimit, ((rtts[0] + rtts[1]) / 2) * (60 / 1000))
   }
   get horizon() {
     // Cover a normal packet gap plus the next display frame. Beyond that
     // keep the local player responsive but stop guessing new remote steps.
-    return Math.min(12, Math.ceil(this.latency + 2 * this.jitter) + 3)
+    return Math.min(predictionLimit, Math.ceil(this.latency + 2 * this.jitter) + 3)
   }
   shouldFlush(sent: number) {
     // Send changes immediately. Spend less time batching on a slow link.
@@ -86,7 +89,7 @@ export class PairTimeline {
     this.reconcile(true)
   }
   receive(at: number, keys: string): 'InvalidSequence' | undefined {
-    if (at !== this.remote.length || !/^[0-48-9abc]{1,6}$/.test(keys) || at + keys.length > 5100)
+    if (at !== this.remote.length || !packetPattern.test(keys) || at + keys.length > maxTicks)
       return 'InvalidSequence'
     this.tracks[1 - this.seat] += keys
     const age = Math.max(0, this.local.length - this.remote.length + 1)

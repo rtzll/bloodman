@@ -1,10 +1,12 @@
 import * as S from 'effect/Schema'
 import * as Result from 'effect/Result'
+import { commands, maxTicks, trackPattern } from './commands.ts'
+
+export { maxTicks }
 
 // Inputs are the commands received by Blood on each simulation tick.
 // Only transitions are recorded. Pauses, rendering and audio are outside the clock.
 export const stateWords = 2420
-export const maxTicks = 5100
 export interface Round {
   seed: number
   arena: number
@@ -51,8 +53,8 @@ export function encodeMatch(rules: string, rounds: Round[]) {
 }
 const bounded = (minimum: number, maximum: number) => S.Int.check(S.isBetween({ minimum, maximum }))
 const score = bounded(0, 999999)
-const track = S.String.check(S.isBetweenLength(1, maxTicks), S.isPattern(/^[0-48-9abc]+$/))
-const command = S.Literals([0, 1, 2, 3, 4, 8, 9, 10, 11, 12])
+const track = S.String.check(S.isBetweenLength(1, maxTicks), S.isPattern(trackPattern))
+const command = S.Literals(commands)
 const input = S.Tuple([bounded(0, maxTicks - 1), command])
 const tape = S.Struct({
   seed: bounded(0, 65535),

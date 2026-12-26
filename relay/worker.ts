@@ -1,4 +1,5 @@
 import * as Effect from 'effect/Effect'
+import { maxTicks } from '../web/commands.ts'
 import { readPlayer, type RelayMessage, type Invitation } from '../web/protocol.ts'
 import { DurableObject } from 'cloudflare:workers'
 
@@ -265,7 +266,7 @@ export class Duel extends DurableObject<Env> {
     if (a.finish) return reject()
     if (op === 'keys' && at === a.next) {
       a.next += arg.length
-      if (a.next > 5100 || a.next > b.next + 36) return reject()
+      if (a.next > maxTicks || a.next > b.next + 36) return reject()
       ws.serializeAttachment(a)
       send(peer, 'keys', round, at, arg)
     } else if (op === 'end' && at > 0 && at <= Math.min(a.next, b.next)) {

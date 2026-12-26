@@ -45,6 +45,12 @@ for (const [at, keys] of [
   assert.equal(check.remote, '')
   assert.deepEqual(check.confirmed, red.s)
 }
+// Even a correctly ordered packet must fit the remaining space in the tape.
+check.tracks[1] = '0'.repeat(5099)
+assert.equal(check.receive(5099, '00'), 'InvalidSequence')
+assert.equal(check.receive(5099, 'c'), undefined)
+assert.equal(check.receive(5100, '0'), 'InvalidSequence')
+assert.equal(check.remote.length, 5100)
 const counts = [0, 0, 0, 0]
 let ticks = 0,
   stalls = 0,
