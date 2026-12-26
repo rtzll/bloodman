@@ -4,32 +4,32 @@ namespace bloodman
 // gives blood test a reproducible input it can shrink by action and duration.
 test "generated moves preserve the board and drop limits" (seed: u64, mut t: std.Tape) {
     let s = fixture()
-    reset(mut s,t.pick(65536).to_i32())
-    select_arena(mut s,t.pick(4).to_i32())
+    reset(mut s, t.pick(65536).to_i32())
+    select_arena(mut s, t.pick(4).to_i32())
     for _ in 0..36 {
         let d = t.pick(5).to_i32()
         let plant = t.pick(2).to_i32()
-        let duration = t.pick(12)+1
+        let duration = t.pick(12) + 1
         for i in 0..duration {
-            advance(mut s,d,if i==0 { plant } else { 0 })
-            if s[RESULT]!=0 { break }
+            advance(mut s, d, if i == 0 { plant } else { 0 })
+            if s[RESULT] != 0 { break }
         }
         for a in [YOU, CPU] {
-            assert s[TILE+foot(s,a)]==0
-            let count = 0i32
-            for p: u64 in 0..SIZE {
-                if s[FUSE+p]>0 {
-                    assert s[TILE+p]==0
-                    assert s[OWNER+p]==8 || s[OWNER+p]==20
-                    if s[OWNER+p]==a.to_i32() { count += 1 }
-                } else { assert s[DIR+p]==0 }
+            assert s[TILE + foot(s, a)] == 0
+            let count: i32 = 0
+            for p in 0..SIZE {
+                if s[FUSE + p] > 0 {
+                    assert s[TILE + p] == 0
+                    assert s[OWNER + p] == 8 || s[OWNER + p] == 20
+                    if s[OWNER + p] == a.to_i32() { count += 1 }
+                } else { assert s[DIR + p] == 0 }
             }
-            assert count<=s[a + CAPACITY]
+            assert count <= s[a + CAPACITY]
         }
-        if s[RESULT]!=0 {
+        if s[RESULT] != 0 {
             let tick = s[TICK]
-            advance(mut s,1,1)
-            assert s[TICK]==tick
+            advance(mut s, 1, 1)
+            assert s[TICK] == tick
             break
         }
     }

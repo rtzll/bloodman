@@ -1,61 +1,61 @@
 namespace bloodman
 
 priv fn incoming(mut s: [i32]) {
-    for p: u64 in 16..23 { s[TILE+p] = 0 }
+    for p in 16..23 { s[TILE + p] = 0 }
     s[YOU + CAN_KICK] = 1
     s[CPU] = 21
     s[CPU + PREVIOUS_CELL] = 21
     s[CPU + CAN_KICK] = 1
-    s[FUSE+17] = 80
-    s[REACH+17] = 4
-    s[DIR+17] = 4
-    s[TRAVEL+17] = 1
-    s[OWNER+17] = 20
-    s[LINK+17] = 1
+    s[FUSE + 17] = 80
+    s[REACH + 17] = 4
+    s[DIR + 17] = 4
+    s[TRAVEL + 17] = 1
+    s[OWNER + 17] = 20
+    s[LINK + 17] = 1
 }
 
 test "a head-on volley doubles speed and a second return keeps the original fuse" {
     let s = fixture()
-    start_arena(mut s,1,VEIN,0)
+    start_arena(mut s, 1, VEIN, 0)
     incoming(mut s)
-    advance(mut s,2,0)
-    assert s[YOU]==16 && s[VOLLEY]==17 && s[DIR+18]==10 && s[TRAVEL+18]==2
-    assert s[FUSE+18]==79 && s[OWNER+18]==20 && credit(s,18)==BACK
-    for _ in 0..5 { advance(mut s,0,0) }
-    assert s[TRAVEL+20]==1 && s[FUSE+20]==74
-    advance(mut s,0,0)
-    assert s[VOLLEY+1]==20 && s[VOLLEY]==0 && s[DIR+19]==12
-    assert s[FUSE+19]==73 && s[REACH+19]==4 && s[OWNER+19]==20 && credit(s,19)==20
-    for _ in 0..5 { advance(mut s,0,0) }
-    advance(mut s,2,0)
-    assert s[FUSE+18]==67 && s[DIR+18]==10 && credit(s,18)==BACK
+    advance(mut s, 2, 0)
+    assert s[YOU] == 16 && s[VOLLEY] == 17 && s[DIR + 18] == 10 && s[TRAVEL + 18] == 2
+    assert s[FUSE + 18] == 79 && s[OWNER + 18] == 20 && credit(s, 18) == BACK
+    for _ in 0..5 { advance(mut s, 0, 0) }
+    assert s[TRAVEL + 20] == 1 && s[FUSE + 20] == 74
+    advance(mut s, 0, 0)
+    assert s[VOLLEY + 1] == 20 && s[VOLLEY] == 0 && s[DIR + 19] == 12
+    assert s[FUSE + 19] == 73 && s[REACH + 19] == 4 && s[OWNER + 19] == 20 && credit(s, 19) == 20
+    for _ in 0..5 { advance(mut s, 0, 0) }
+    advance(mut s, 2, 0)
+    assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && credit(s, 18) == BACK
 }
 
 test "no kick, sideways dodge, locked link, blocked return and legacy games cannot volley" {
     for case in 0..5 {
         let s = fixture()
-        start_arena(mut s,1,VEIN,0)
+        start_arena(mut s, 1, VEIN, 0)
         incoming(mut s)
-        if case==0 { s[YOU + CAN_KICK] = 0 }
-        if case==2 { s[LINK+17] = 2 }
-        if case==3 { s[TILE+18] = 2 }
-        if case==4 { s[RECORDING] = 3 }
-        advance(mut s,if case==1 { 3 } else { 2 },0)
-        assert s[VOLLEY]==0 && s[DIR+18]!=10
+        if case == 0 { s[YOU + CAN_KICK] = 0 }
+        if case == 2 { s[LINK + 17] = 2 }
+        if case == 3 { s[TILE + 18] = 2 }
+        if case == 4 { s[RECORDING] = 3 }
+        advance(mut s, if case == 1 { 3 } else { 2 }, 0)
+        assert s[VOLLEY] == 0 && s[DIR + 18] != 10
     }
 }
 
 test "the current can be volleyed but a fuse due now explodes in place" {
     let s = fixture()
-    start_arena(mut s,1,VEIN,0)
+    start_arena(mut s, 1, VEIN, 0)
     incoming(mut s)
-    s[DIR+17] = 8
-    advance(mut s,2,0)
-    assert s[DIR+18]==10 && s[TRAVEL+18]==2
+    s[DIR + 17] = 8
+    advance(mut s, 2, 0)
+    assert s[DIR + 18] == 10 && s[TRAVEL + 18] == 2
     let final = fixture()
-    start_arena(mut final,1,VEIN,0)
+    start_arena(mut final, 1, VEIN, 0)
     incoming(mut final)
-    final[FUSE+17] = 2
-    advance(mut final,2,0)
-    assert final[RESULT]==3 && final[FIRE+17]==FLAME && final[VOLLEY]==0
+    final[FUSE + 17] = 2
+    advance(mut final, 2, 0)
+    assert final[RESULT] == 3 && final[FIRE + 17] == FLAME && final[VOLLEY] == 0
 }

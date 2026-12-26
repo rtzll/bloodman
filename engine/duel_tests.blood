@@ -2,246 +2,246 @@ namespace bloodman
 
 test "a blast stops at the first box and spares the player around the corner" {
     let s = fixture()
-    reset(mut s,1)
-    advance(mut s,2,0)
-    for _ in 0..9 { advance(mut s,0,0) }
-    advance(mut s,4,1)
-    for _ in 0..9 { advance(mut s,0,0) }
-    advance(mut s,3,0)
-    for _ in 0..130 { advance(mut s,0,0) }
-    assert s[YOU + ALIVE]==1
-    assert s[SCORE]==10
-    assert s[FIRE+19]>0 && s[FIRE+20]==0
+    reset(mut s, 1)
+    advance(mut s, 2, 0)
+    for _ in 0..9 { advance(mut s, 0, 0) }
+    advance(mut s, 4, 1)
+    for _ in 0..9 { advance(mut s, 0, 0) }
+    advance(mut s, 3, 0)
+    for _ in 0..130 { advance(mut s, 0, 0) }
+    assert s[YOU + ALIVE] == 1
+    assert s[SCORE] == 10
+    assert s[FIRE + 19] > 0 && s[FIRE + 20] == 0
 }
 
 test "the chain forecast agrees with the blast, even against index order" {
     let s = fixture()
-    reset(mut s,0)
-    s[TILE+19] = 0
+    reset(mut s, 0)
+    s[TILE + 19] = 0
     s[YOU] = 17
-    plant(mut s,YOU)
+    plant(mut s, YOU)
     s[CPU] = 19
     s[CPU + COOLDOWN] = 0
-    plant(mut s,CPU)
-    s[FUSE+19] = 2
+    plant(mut s, CPU)
+    s[FUSE + 19] = 2
     let danger = [0i32; 165]
-    forecast(s,mut danger,0)
-    assert danger[16]==2+DELAY
+    forecast(s, mut danger, 0)
+    assert danger[16] == 2 + DELAY
     burn(mut s)
-    assert s[LINK+17]==2 && s[FUSE+17]==DELAY+1 && s[FIRE+16]==0
+    assert s[LINK + 17] == 2 && s[FUSE + 17] == DELAY + 1 && s[FIRE + 16] == 0
     for _ in 0..DELAY { burn(mut s) }
-    assert s[FUSE+17]==0 && s[FIRE+16]==FLAME
-    assert s[FIRE+32]==0
+    assert s[FUSE + 17] == 0 && s[FIRE + 16] == FLAME
+    assert s[FIRE + 32] == 0
 }
 
 test "a single hit ends the duel and freezes its state" {
     let s = fixture()
-    reset(mut s,11)
-    advance(mut s,0,1)
-    for _ in 0..165 { advance(mut s,0,0) }
-    assert s[YOU + ALIVE]==0 && s[RESULT]==2 && s[TICK]==133
+    reset(mut s, 11)
+    advance(mut s, 0, 1)
+    for _ in 0..165 { advance(mut s, 0, 0) }
+    assert s[YOU + ALIVE] == 0 && s[RESULT] == 2 && s[TICK] == 133
 }
 
 test "the rival plants, escapes and opens its spawn" {
     let s = fixture()
-    reset(mut s,0)
-    for _ in 0..260 { advance(mut s,0,0) }
-    assert s[CPU + LAST_PLANT]>0
-    assert s[CPU + ALIVE]==1
-    assert s[TILE+145]==0 || s[TILE+103]==0 || s[TILE+132]==0
+    reset(mut s, 0)
+    for _ in 0..260 { advance(mut s, 0, 0) }
+    assert s[CPU + LAST_PLANT] > 0
+    assert s[CPU + ALIVE] == 1
+    assert s[TILE + 145] == 0 || s[TILE + 103] == 0 || s[TILE + 132] == 0
 }
 
 test "the reserve board passes the same check as the generated boards" {
     let s = fixture()
-    assert layout(mut s,1)
+    assert layout(mut s, 1)
 }
 
 test "the center prize powers exactly one shot, and only two can be active" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[YOU] = 82
-    touch(mut s,YOU)
-    assert s[YOU + CHARGED]==1 && s[SCORE]==25 && s[DROP+82]==0
-    plant(mut s,YOU)
-    assert s[REACH+82]==4 && s[YOU + CHARGED]==0
+    touch(mut s, YOU)
+    assert s[YOU + CHARGED] == 1 && s[SCORE] == 25 && s[DROP + 82] == 0
+    plant(mut s, YOU)
+    assert s[REACH + 82] == 4 && s[YOU + CHARGED] == 0
     s[YOU] = 81
     s[YOU + COOLDOWN] = 0
-    plant(mut s,YOU)
-    assert s[REACH+81]==2
+    plant(mut s, YOU)
+    assert s[REACH + 81] == 2
     s[YOU] = 83
     s[YOU + COOLDOWN] = 0
-    plant(mut s,YOU)
-    assert s[FUSE+83]==0
+    plant(mut s, YOU)
+    assert s[FUSE + 83] == 0
 }
 
 test "a double knockout is a draw, independent of turn order" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[CPU] = 18
-    plant(mut s,YOU)
-    s[FUSE+16] = 2
-    advance(mut s,0,0)
-    assert s[RESULT]==3 && s[SCORE]==250
+    plant(mut s, YOU)
+    s[FUSE + 16] = 2
+    advance(mut s, 0, 0)
+    assert s[RESULT] == 3 && s[SCORE] == 250
 }
 
 test "a jet lands once, even over a slow frame" {
     let beads = [0.0f32; 288]
-    spray(mut beads,12,0.0,0.17,1.0,0.0)
-    for i: u64 in 0..72 { assert beads[4*i+2]>0.0 }
-    spray(mut beads,12,0.17,0.80,1.0,0.0)
-    for i: u64 in 0..72 { assert beads[4*i+2]<0.0 }
-    spray(mut beads,12,0.80,0.82,1.0,0.0)
-    for i: u64 in 0..72 { assert beads[4*i+2]==0.0 }
+    spray(mut beads, 12, 0.0, 0.17, 1.0, 0.0)
+    for i in 0..72 { assert beads[4 * i + 2] > 0.0 }
+    spray(mut beads, 12, 0.17, 0.80, 1.0, 0.0)
+    for i in 0..72 { assert beads[4 * i + 2] < 0.0 }
+    spray(mut beads, 12, 0.80, 0.82, 1.0, 0.0)
+    for i in 0..72 { assert beads[4 * i + 2] == 0.0 }
 }
 
 test "the third slot lasts the duel and a fourth drop is refused" {
     let s = fixture()
-    reset(mut s,1)
-    s[DROP+16] = EXTRA
-    touch(mut s,YOU)
-    for p in [16i32,17,18,33] {
+    reset(mut s, 1)
+    s[DROP + 16] = EXTRA
+    touch(mut s, YOU)
+    for p in [16i32, 17, 18, 33] {
         s[YOU] = p
         s[YOU + COOLDOWN] = 0
-        plant(mut s,YOU)
+        plant(mut s, YOU)
     }
-    assert s[YOU + CAPACITY]==3 && s[SCORE]==25
-    assert s[FUSE+16]>0 && s[FUSE+17]>0 && s[FUSE+18]>0 && s[FUSE+33]==0
-    reset(mut s,1)
-    assert s[YOU + CAPACITY]==2 && s[YOU + CAN_KICK]==0
+    assert s[YOU + CAPACITY] == 3 && s[SCORE] == 25
+    assert s[FUSE + 16] > 0 && s[FUSE + 17] > 0 && s[FUSE + 18] > 0 && s[FUSE + 33] == 0
+    reset(mut s, 1)
+    assert s[YOU + CAPACITY] == 2 && s[YOU + CAN_KICK] == 0
 }
 
 test "kick slides a rival drop until cover and keeps its fuse, owner and reach" {
     let s = fixture()
-    reset(mut s,1)
-    s[TILE+19] = 0
-    s[FUSE+17] = 80
-    s[OWNER+17] = CPU.to_i32()
-    s[REACH+17] = 4
-    advance(mut s,2,0)
-    assert s[YOU]==16 && s[FUSE+17]==79
-    s[DROP+16] = KICK
-    advance(mut s,2,0)
-    assert s[YOU]==17 && s[FUSE+17]==0 && s[FUSE+18]==78
-    assert s[YOU + LAST_KICK]==17 && s[YOU + CAN_KICK]==1
-    for _ in 0..8 { advance(mut s,0,0) }
-    assert s[FUSE+19]==70 && s[DIR+19]==0 && s[TILE+20]==2
-    assert s[OWNER+19]==CPU.to_i32() && s[REACH+19]==4
+    reset(mut s, 1)
+    s[TILE + 19] = 0
+    s[FUSE + 17] = 80
+    s[OWNER + 17] = CPU.to_i32()
+    s[REACH + 17] = 4
+    advance(mut s, 2, 0)
+    assert s[YOU] == 16 && s[FUSE + 17] == 79
+    s[DROP + 16] = KICK
+    advance(mut s, 2, 0)
+    assert s[YOU] == 17 && s[FUSE + 17] == 0 && s[FUSE + 18] == 78
+    assert s[YOU + LAST_KICK] == 17 && s[YOU + CAN_KICK] == 1
+    for _ in 0..8 { advance(mut s, 0, 0) }
+    assert s[FUSE + 19] == 70 && s[DIR + 19] == 0 && s[TILE + 20] == 2
+    assert s[OWNER + 19] == CPU.to_i32() && s[REACH + 19] == 4
 }
 
 test "a kick cannot push a drop through a player, another drop or masonry" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[YOU + CAN_KICK] = 1
-    s[FUSE+17] = 90
+    s[FUSE + 17] = 90
     s[CPU] = 18
-    walk(mut s,YOU,2)
-    assert s[YOU]==16 && s[FUSE+17]==90
+    walk(mut s, YOU, 2)
+    assert s[YOU] == 16 && s[FUSE + 17] == 90
     s[CPU] = 148
-    s[FUSE+18] = 90
-    walk(mut s,YOU,2)
-    assert s[YOU]==16 && s[FUSE+17]==90
-    s[FUSE+16] = 90
-    s[FUSE+17] = 0
+    s[FUSE + 18] = 90
+    walk(mut s, YOU, 2)
+    assert s[YOU] == 16 && s[FUSE + 17] == 90
+    s[FUSE + 16] = 90
+    s[FUSE + 17] = 0
     s[YOU] = 17
-    walk(mut s,YOU,4)
-    assert s[YOU]==17 && s[FUSE+16]==90
+    walk(mut s, YOU, 4)
+    assert s[YOU] == 17 && s[FUSE + 16] == 90
 }
 
 test "fire catches a moving drop and ignites a chain" {
     let s = fixture()
-    reset(mut s,1)
-    s[TILE+19] = 0
-    s[FUSE+17] = 70
-    s[REACH+17] = 2
-    s[FIRE+19] = 10
-    s[FUSE+34] = 80
-    s[TILE+34] = 0
-    s[REACH+34] = 2
+    reset(mut s, 1)
+    s[TILE + 19] = 0
+    s[FUSE + 17] = 70
+    s[REACH + 17] = 2
+    s[FIRE + 19] = 10
+    s[FUSE + 34] = 80
+    s[TILE + 34] = 0
+    s[REACH + 34] = 2
     s[YOU + CAN_KICK] = 1
-    advance(mut s,2,0)
-    for _ in 0..4 { advance(mut s,0,0) }
-    assert s[DIR+19]==0 && s[FUSE+19]==0 && s[FIRE+19]==FLAME
+    advance(mut s, 2, 0)
+    for _ in 0..4 { advance(mut s, 0, 0) }
+    assert s[DIR + 19] == 0 && s[FUSE + 19] == 0 && s[FIRE + 19] == FLAME
     for _ in 0..DELAY { burn(mut s) }
-    assert s[FUSE+34]==0 && s[FIRE+49]==FLAME
+    assert s[FUSE + 34] == 0 && s[FIRE + 49] == FLAME
 }
 
 test "the rival can return a drop along an open lane" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[CPU + CAN_KICK] = 1
     s[CPU] = 19
-    s[TILE+19] = 0
-    s[FUSE+18] = 100
-    s[OWNER+18] = YOU.to_i32()
-    s[REACH+18] = 2
+    s[TILE + 19] = 0
+    s[FUSE + 18] = 100
+    s[OWNER + 18] = YOU.to_i32()
+    s[REACH + 18] = 2
     think(mut s)
-    assert s[CPU]==18 && s[DIR+17]==4 && s[FUSE+17]==100
+    assert s[CPU] == 18 && s[DIR + 17] == 4 && s[FUSE + 17] == 100
 }
 
 test "the last crate starts a five second warning, then the outside closes" {
     let s = fixture()
-    reset(mut s,1)
-    for p: u64 in 0..SIZE {
-        if box(s,p) { s[TILE+p] = 0 }
+    reset(mut s, 1)
+    for p in 0..SIZE {
+        if is_crate(s, p) { s[TILE + p] = 0 }
     }
-    s[TILE+19] = 2
-    s[FUSE+20] = 2
-    s[REACH+20] = 2
-    advance(mut s,0,0)
-    assert s[PULSE]==1
+    s[TILE + 19] = 2
+    s[FUSE + 20] = 2
+    s[REACH + 20] = 2
+    advance(mut s, 0, 0)
+    assert s[PULSE] == 1
     s[CPU] = 82
     s[CPU + COOLDOWN] = 900
-    for _ in 0..298 { advance(mut s,0,0) }
-    assert s[PULSE]==299 && s[RESULT]==0
-    advance(mut s,0,0)
-    assert s[RESULT]==2 && s[YOU + ALIVE]==0
+    for _ in 0..298 { advance(mut s, 0, 0) }
+    assert s[PULSE] == 299 && s[RESULT] == 0
+    advance(mut s, 0, 0)
+    assert s[RESULT] == 2 && s[YOU + ALIVE] == 0
 }
 
 test "overtime also starts with cover at one minute and closes the last lane" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[TICK] = 3598
     s[YOU] = 81
     s[CPU] = 83
-    advance(mut s,0,0)
-    assert s[PULSE]==0
-    advance(mut s,0,0)
-    assert s[PULSE]==1
-    s[PULSE] = 5*INTERVAL-1
-    advance(mut s,0,0)
-    assert s[RESULT]==3
+    advance(mut s, 0, 0)
+    assert s[PULSE] == 0
+    advance(mut s, 0, 0)
+    assert s[PULSE] == 1
+    s[PULSE] = 5 * INTERVAL - 1
+    advance(mut s, 0, 0)
+    assert s[RESULT] == 3
 }
 
 test "a held turn rounds one pillar, but never continues on release or into fire" {
     let s = fixture()
-    reset(mut s,1)
+    reset(mut s, 1)
     s[YOU] = 17
-    assert steer(s,3,2)==2
-    assert steer(s,3,0)==3
-    assert steer(s,4,2)==4
-    s[FIRE+18] = 4
-    assert steer(s,3,2)==3
-    s[FIRE+18] = 0
-    s[FUSE+18] = 20
+    assert steer(s, 3, 2) == 2
+    assert steer(s, 3, 0) == 3
+    assert steer(s, 4, 2) == 4
+    s[FIRE + 18] = 4
+    assert steer(s, 3, 2) == 3
+    s[FIRE + 18] = 0
+    s[FUSE + 18] = 20
     s[YOU + CAN_KICK] = 1
-    assert steer(s,3,2)==3
+    assert steer(s, 3, 2) == 3
     s[YOU] = 18
-    assert steer(s,3,2)==3
+    assert steer(s, 3, 2) == 3
 }
 
 priv fn fixture() -> [i32; 2420] { [0i32; 2420] }
 
 test "a link cannot extend a fuse already due or explode twice" {
     let s = fixture()
-    reset(mut s,1)
-    s[FUSE+16] = 2
-    s[REACH+16] = 1
-    s[FUSE+17] = 4
-    s[REACH+17] = 1
-    s[FUSE+18] = 90
+    reset(mut s, 1)
+    s[FUSE + 16] = 2
+    s[REACH + 16] = 1
+    s[FUSE + 17] = 4
+    s[REACH + 17] = 1
+    s[FUSE + 18] = 90
     burn(mut s)
-    assert s[FUSE+17]==3
+    assert s[FUSE + 17] == 3
     burn(mut s)
     burn(mut s)
-    assert s[FUSE+17]==0 && s[FUSE+18]==7 && s[LINK+18]==3
+    assert s[FUSE + 17] == 0 && s[FUSE + 18] == 7 && s[LINK + 18] == 3
 }

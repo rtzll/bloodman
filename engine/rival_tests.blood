@@ -22,38 +22,38 @@ test "a clear shot takes priority over a crate on another ray" {
 
 test "Trickster aims upstream where a standing shot would miss" {
     let s = fixture()
-    start_arena(mut s,1,VEIN,0)
-    for p: u64 in 48..56 { s[TILE+p] = 0 }
+    start_arena(mut s, 1, VEIN, 0)
+    for p in 48..56 { s[TILE + p] = 0 }
     s[YOU] = 55
     assert !(target(s, 48, 55) is .Player) && ambush(s, 48, 55)
-    s[TILE+51] = 2
-    assert !ambush(s,48,55)
+    s[TILE + 51] = 2
+    assert !ambush(s, 48, 55)
 }
 
 test "Hunter cuts off a committed turn until the exit closes" {
     let s = fixture()
-    start_arena(mut s,1,CLOT,0)
+    start_arena(mut s, 1, CLOT, 0)
     s[YOU + PREVIOUS_CELL] = 16
     s[YOU] = 17
     s[YOU + MOVE_TICKS] = 9
     s[YOU + FACING] = 2
-    assert foot(s,YOU)==16 && ahead(s)==18 && ambush(s,33,16)
-    s[TILE+18] = 2
-    assert !ambush(s,33,16)
+    assert foot(s, YOU) == 16 && ahead(s) == 18 && ambush(s, 33, 16)
+    s[TILE + 18] = 2
+    assert !ambush(s, 33, 16)
 }
 
 test "Executioner links a second shot and turns out of its path" {
     let s = fixture()
-    start_arena(mut s,1,SYSTOLE,0)
+    start_arena(mut s, 1, SYSTOLE, 0)
     s[CPU] = 18
     s[CPU + PREVIOUS_CELL] = 18
     s[CPU + COOLDOWN] = 0
-    s[FUSE+17] = 115
-    s[OWNER+17] = 20
-    s[REACH+17] = 2
-    for p: u64 in 46..50 { s[TILE+p] = 0 }
+    s[FUSE + 17] = 115
+    s[OWNER + 17] = 20
+    s[REACH + 17] = 2
+    for p in 46..50 { s[TILE + p] = 0 }
     think(mut s)
-    assert s[FUSE+18]==WICK && s[CPU]==33 && s[CPU + COOLDOWN]==15
+    assert s[FUSE + 18] == WICK && s[CPU] == 33 && s[CPU + COOLDOWN] == 15
     s[RECORDING] = 1
     assert personality(s) is .Classic && rival_delay(s) == 86
 }

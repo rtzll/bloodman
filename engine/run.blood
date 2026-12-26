@@ -12,22 +12,22 @@ priv struct Checkpoint {
 }
 
 priv fn finish(run: Checkpoint, result: i32, total: i32) -> Checkpoint {
-    if result!=1 { return run }
-    if run.arena==SYSTOLE { return Checkpoint {} }
-    Checkpoint { arena:run.arena+1, score:total }
+    if result != 1 { return run }
+    if run.arena == SYSTOLE { return Checkpoint {} }
+    Checkpoint { arena: run.arena + 1, score: total }
 }
 
 priv fn settle(mut s: [i32]) {
-    let run = Checkpoint { arena:s[ARENA], score:s[BANKED] }
-    let next = finish(run,s[RESULT],s[SCORE])
+    let run = Checkpoint { arena: s[ARENA], score: s[BANKED] }
+    let next = finish(run, s[RESULT], s[SCORE])
     s[NEXT_ARENA] = next.arena
     s[BANKED] = next.score
 }
 
 @export("duel_start")
 pub fn start_arena(mut s: [i32], seed: i32, arena: i32, score: i32) {
-    reset(mut s,seed)
-    select_arena(mut s,arena)
+    reset(mut s, seed)
+    select_arena(mut s, arena)
     s[NEXT_ARENA] = s[ARENA]
     s[BANKED] = score
     s[SCORE] = score

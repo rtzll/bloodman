@@ -6,42 +6,42 @@ priv const PAIR: u64 = 39
 
 @export("duel_pair")
 pub fn start_pair(mut s: [i32], seed: i32, arena: i32) {
-    start_arena(mut s,seed,arena,0)
+    start_arena(mut s, seed, arena, 0)
     s[PAIR] = 1
     s[CPU + COOLDOWN] = 0
 }
 
 @export("duel_turn")
 pub fn turn(s: [i32], seat: i32, wanted: i32, forward: i32) -> i32 {
-    steer_for(s,if seat==0 { YOU } else { CPU },wanted,forward)
+    steer_for(s, if seat == 0 { YOU } else { CPU }, wanted, forward)
 }
 
 priv fn command(cmd: i32) -> i32 {
-    if cmd<0 || cmd>12 || (cmd&7)>4 { 0 } else { cmd }
+    if cmd < 0 || cmd > 12 || (cmd & 7) > 4 { 0 } else { cmd }
 }
 
 priv fn can_plant(s: [i32], a: u64, cmd: i32) -> bool {
-    cmd>=8 && s[a + COOLDOWN]==0 && available(s,a)
+    cmd >= 8 && s[a + COOLDOWN] == 0 && has_capacity(s, a)
 }
 
 @export("duel_step_pair")
 pub fn advance_pair(mut s: [i32], red: i32, white: i32) {
-    if s[PAIR]==0 || s[RESULT]!=0 { return }
+    if s[PAIR] == 0 || s[RESULT] != 0 { return }
     let r = command(red)
     let w = command(white)
-    world(mut s,r&7,w&7)
-    if s[RESULT]!=0 { return }
+    world(mut s, r & 7, w & 7)
+    if s[RESULT] != 0 { return }
     // Both drops are requested before either player moves. Cancel a tie on
     // the same tile instead of granting a free slot or privileging a seat.
-    if foot(s,YOU)!=foot(s,CPU) || !can_plant(s,YOU,r) || !can_plant(s,CPU,w) {
-        if r>=8 { plant(mut s,YOU) }
-        if w>=8 { plant(mut s,CPU) }
+    if foot(s, YOU) != foot(s, CPU) || !can_plant(s, YOU, r) || !can_plant(s, CPU, w) {
+        if r >= 8 { plant(mut s, YOU) }
+        if w >= 8 { plant(mut s, CPU) }
     }
     // Alternate first refusal when two kicks contest the same space.
     for i: i32 in 0..2 {
-        let side = (s[SEED]+s[TICK]+i)&1
-        if s[VOLLEY+side.to_u64()]!=0 { continue }
-        if side==0 { walk(mut s,YOU,r&7) }
-        else { walk(mut s,CPU,w&7) }
+        let side = (s[SEED] + s[TICK] + i) & 1
+        if s[VOLLEY + side.to_u64()] != 0 { continue }
+        if side == 0 { walk(mut s, YOU, r & 7) }
+        else { walk(mut s, CPU, w & 7) }
     }
 }

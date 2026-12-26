@@ -2,119 +2,119 @@ namespace bloodman
 
 test "Vein carries both ways at the same speed and respects obstacles" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,VEIN)
-    for p: u64 in 48..52 {
-        s[TILE+p] = 0
-        s[TILE+164-p] = 0
+    reset(mut s, 1)
+    select_arena(mut s, VEIN)
+    for p in 48..52 {
+        s[TILE + p] = 0
+        s[TILE + 164 - p] = 0
     }
-    s[FUSE+48] = 133
-    s[FUSE+116] = 133
-    s[OWNER+48] = 8
-    s[OWNER+116] = 20
-    s[TILE+50] = 2
-    s[FUSE+114] = 100
-    s[TILE+113] = 2
+    s[FUSE + 48] = 133
+    s[FUSE + 116] = 133
+    s[OWNER + 48] = 8
+    s[OWNER + 116] = 20
+    s[TILE + 50] = 2
+    s[FUSE + 114] = 100
+    s[TILE + 113] = 2
     for _ in 0..36 {
-        slide(mut s,0,0)
+        slide(mut s, 0, 0)
         current(mut s)
         burn(mut s)
     }
-    assert s[FUSE+49]==97 && s[FUSE+115]==97
-    assert s[OWNER+49]==8 && s[OWNER+115]==20
-    assert s[FUSE+114]==64 && s[FUSE+50]==0
+    assert s[FUSE + 49] == 97 && s[FUSE + 115] == 97
+    assert s[OWNER + 49] == 8 && s[OWNER + 115] == 20
+    assert s[FUSE + 114] == 64 && s[FUSE + 50] == 0
 }
 
 test "a locked chain stays in place in the current" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,VEIN)
-    s[TILE+49] = 0
-    s[FUSE+48] = 116
-    s[LINK+48] = 2
+    reset(mut s, 1)
+    select_arena(mut s, VEIN)
+    s[TILE + 49] = 0
+    s[FUSE + 48] = 116
+    s[LINK + 48] = 2
     current(mut s)
-    assert s[FUSE+48]==116
+    assert s[FUSE + 48] == 116
 }
 
 test "Clot regrows only clear tiles and never pays for a second break" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,CLOT)
-    s[DROP+19] = 0
+    reset(mut s, 1)
+    select_arena(mut s, CLOT)
+    s[DROP + 19] = 0
     for _ in 0..2 {
-        s[OWNER+18] = 8
-        s[FUSE+18] = 2
-        s[REACH+18] = 1
+        s[OWNER + 18] = 8
+        s[FUSE + 18] = 2
+        s[REACH + 18] = 1
         burn(mut s)
-        assert s[ZONE+19]==GROW && s[SCORE]==10 && s[TILE+19]==0
-        for _ in 0..GROW-1 {
+        assert s[ZONE + 19] == GROW && s[SCORE] == 10 && s[TILE + 19] == 0
+        for _ in 0..GROW - 1 {
             regrow(mut s)
             burn(mut s)
         }
-        assert s[ZONE+19]==1
+        assert s[ZONE + 19] == 1
         regrow(mut s)
-        assert s[TILE+19]==2 && s[ZONE+19]==-1
+        assert s[TILE + 19] == 2 && s[ZONE + 19] == -1
     }
 }
 
 test "Clot waits six seconds and old recordings keep ten" {
     let s = fixture()
-    start_arena(mut s,1,CLOT,0)
-    assert growth_ticks(s)==6*60
+    start_arena(mut s, 1, CLOT, 0)
+    assert growth_ticks(s) == 6 * 60
     s[RECORDING] = 2
-    assert growth_ticks(s)==10*60
+    assert growth_ticks(s) == 10 * 60
     s[RECORDING] = 1
-    assert growth_ticks(s)==10*60
+    assert growth_ticks(s) == 10 * 60
 }
 
 test "Clot respects movement, loot, fuses, flames and overtime" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,CLOT)
-    s[TILE+19] = 0
-    assert !can_grow(s,19)
-    s[DROP+19] = 0
-    assert can_grow(s,19)
-    s[FIRE+19] = 1
-    assert !can_grow(s,19)
-    s[FIRE+19] = 0
-    s[FUSE+19] = 30
-    assert !can_grow(s,19)
-    s[FUSE+19] = 0
+    reset(mut s, 1)
+    select_arena(mut s, CLOT)
+    s[TILE + 19] = 0
+    assert !can_grow(s, 19)
+    s[DROP + 19] = 0
+    assert can_grow(s, 19)
+    s[FIRE + 19] = 1
+    assert !can_grow(s, 19)
+    s[FIRE + 19] = 0
+    s[FUSE + 19] = 30
+    assert !can_grow(s, 19)
+    s[FUSE + 19] = 0
     s[YOU] = 18
-    assert !can_grow(s,19)
+    assert !can_grow(s, 19)
     s[YOU] = 16
     s[PULSE] = 1
-    s[ZONE+19] = 1
+    s[ZONE + 19] = 1
     regrow(mut s)
-    assert s[TILE+19]==0
+    assert s[TILE + 19] == 0
 }
 
 test "Systole warns, closes only the perimeter, reopens and yields to overtime" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,SYSTOLE)
+    reset(mut s, 1)
+    select_arena(mut s, SYSTOLE)
     s[TICK] = 359
-    advance(mut s,0,0)
-    assert margin(s,16)==240
+    advance(mut s, 0, 0)
+    assert margin(s, 16) == 240
     s[TICK] = 599
-    advance(mut s,0,0)
-    assert s[RESULT]==3 && margin(s,16)==-120 && margin(s,33)>0
+    advance(mut s, 0, 0)
+    assert s[RESULT] == 3 && margin(s, 16) == -120 && margin(s, 33) > 0
     s[TICK] = 720
     beat(mut s)
-    assert margin(s,16)>0
+    assert margin(s, 16) > 0
     s[TICK] = 1320
     s[PULSE] = 1
     beat(mut s)
-    assert s[SQUEEZE]==0 && margin(s,16)==299
+    assert s[SQUEEZE] == 0 && margin(s, 16) == 299
 }
 
 test "the rival turns inward when the outer lane is about to close" {
     let s = fixture()
-    reset(mut s,1)
-    select_arena(mut s,SYSTOLE)
+    reset(mut s, 1)
+    select_arena(mut s, SYSTOLE)
     s[TICK] = 510
     beat(mut s)
     think(mut s)
-    assert s[CPU]!=148
+    assert s[CPU] != 148
 }

@@ -3,99 +3,99 @@ namespace bloodman
 test "pair start is symmetric in every arena and neither player has an AI" {
     let s = fixture()
     for arena: i32 in 0..4 {
-        start_pair(mut s,5711,arena)
-        assert s[ARENA]==arena && s[CPU + COOLDOWN]==0 && s[YOU + COOLDOWN]==0
-        for _ in 0..120 { advance_pair(mut s,0,0) }
-        assert s[YOU]==16 && s[CPU]==148 && s[TICK]==120
-        assert s[CPU + LAST_PLANT]==0 && s[YOU + LAST_PLANT]==0
-        advance_pair(mut s,10,12)
+        start_pair(mut s, 5711, arena)
+        assert s[ARENA] == arena && s[CPU + COOLDOWN] == 0 && s[YOU + COOLDOWN] == 0
+        for _ in 0..120 { advance_pair(mut s, 0, 0) }
+        assert s[YOU] == 16 && s[CPU] == 148 && s[TICK] == 120
+        assert s[CPU + LAST_PLANT] == 0 && s[YOU + LAST_PLANT] == 0
+        advance_pair(mut s, 10, 12)
         for a in [YOU, CPU] {
-            assert s[a + MOVE_TICKS]==9 && s[a + COOLDOWN]==11
-            assert s[FUSE+foot(s,a)]==WICK && s[OWNER+foot(s,a)]==a.to_i32()
+            assert s[a + MOVE_TICKS] == 9 && s[a + COOLDOWN] == 11
+            assert s[FUSE + foot(s, a)] == WICK && s[OWNER + foot(s, a)] == a.to_i32()
         }
-        assert s[YOU]==17 && s[CPU]==147
-        for _ in 0..4 { advance_pair(mut s,0,0) }
-        assert foot(s,YOU)==16 && foot(s,CPU)==148
-        advance_pair(mut s,0,0)
-        assert foot(s,YOU)==17 && foot(s,CPU)==147
-        for _ in 0..6 { advance_pair(mut s,8,8) }
-        assert s[FUSE+17]==WICK && s[FUSE+147]==WICK
+        assert s[YOU] == 17 && s[CPU] == 147
+        for _ in 0..4 { advance_pair(mut s, 0, 0) }
+        assert foot(s, YOU) == 16 && foot(s, CPU) == 148
+        advance_pair(mut s, 0, 0)
+        assert foot(s, YOU) == 17 && foot(s, CPU) == 147
+        for _ in 0..6 { advance_pair(mut s, 8, 8) }
+        assert s[FUSE + 17] == WICK && s[FUSE + 147] == WICK
     }
 }
 
 test "pair turn assist uses each player's own heading" {
     let s = fixture()
-    start_pair(mut s,1,0)
-    advance_pair(mut s,2,4)
-    for _ in 0..8 { advance_pair(mut s,0,0) }
-    assert turn(s,0,3,2)==2
-    assert turn(s,1,1,4)==4
-    s[TILE+146] = 2
-    assert turn(s,1,1,4)==1 && turn(s,0,3,2)==2
+    start_pair(mut s, 1, 0)
+    advance_pair(mut s, 2, 4)
+    for _ in 0..8 { advance_pair(mut s, 0, 0) }
+    assert turn(s, 0, 3, 2) == 2
+    assert turn(s, 1, 1, 4) == 4
+    s[TILE + 146] = 2
+    assert turn(s, 1, 1, 4) == 1 && turn(s, 0, 3, 2) == 2
 }
 
 test "pair overlapping players share a pickup and cannot double plant" {
     let s = fixture()
-    start_pair(mut s,4,0)
+    start_pair(mut s, 4, 0)
     s[CPU] = 16
     s[CPU + PREVIOUS_CELL] = 16
-    s[DROP+16] = KICK
-    advance_pair(mut s,8,8)
-    assert s[DROP+16]==0 && s[CPU + CAN_KICK]==1 && s[YOU + CAN_KICK]==1
-    assert s[FUSE+16]==0 && s[SCORE]==0
+    s[DROP + 16] = KICK
+    advance_pair(mut s, 8, 8)
+    assert s[DROP + 16] == 0 && s[CPU + CAN_KICK] == 1 && s[YOU + CAN_KICK] == 1
+    assert s[FUSE + 16] == 0 && s[SCORE] == 0
     s[YOU + COOLDOWN] = 2
-    advance_pair(mut s,8,8)
-    assert s[FUSE+16]==WICK && s[OWNER+16]==20
+    advance_pair(mut s, 8, 8)
+    assert s[FUSE + 16] == WICK && s[OWNER + 16] == 20
 }
 
 test "pair volley depends on both players' actual commands even against Rookie" {
     let s = fixture()
-    start_pair(mut s,1,0)
+    start_pair(mut s, 1, 0)
     incoming(mut s)
-    advance_pair(mut s,2,0)
-    assert s[VOLLEY]==17 && s[DIR+18]==10
-    for _ in 0..5 { advance_pair(mut s,0,0) }
-    advance_pair(mut s,0,4)
-    assert s[VOLLEY+1]==20 && s[DIR+19]==12
-    assert s[OWNER+19]==20 && s[FUSE+19]==73 && s[KICKER+19]==20
-    for _ in 0..5 { advance_pair(mut s,0,0) }
-    advance_pair(mut s,2,0)
-    assert s[FUSE+18]==67 && s[DIR+18]==10 && s[KICKER+18]==8
-    start_pair(mut s,1,VEIN)
+    advance_pair(mut s, 2, 0)
+    assert s[VOLLEY] == 17 && s[DIR + 18] == 10
+    for _ in 0..5 { advance_pair(mut s, 0, 0) }
+    advance_pair(mut s, 0, 4)
+    assert s[VOLLEY + 1] == 20 && s[DIR + 19] == 12
+    assert s[OWNER + 19] == 20 && s[FUSE + 19] == 73 && s[KICKER + 19] == 20
+    for _ in 0..5 { advance_pair(mut s, 0, 0) }
+    advance_pair(mut s, 2, 0)
+    assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && s[KICKER + 18] == 8
+    start_pair(mut s, 1, VEIN)
     incoming(mut s)
-    advance_pair(mut s,2,0)
-    for _ in 0..6 { advance_pair(mut s,0,0) }
-    assert s[DIR+20]==0 && s[VOLLEY+1]==0
+    advance_pair(mut s, 2, 0)
+    for _ in 0..6 { advance_pair(mut s, 0, 0) }
+    assert s[DIR + 20] == 0 && s[VOLLEY + 1] == 0
 }
 
 test "pair outcomes freeze on one tick without awarding campaign points" {
     let s = fixture()
     for expected: i32 in 1..4 {
-        start_pair(mut s,10,CLOT)
-        if expected!=1 { s[FIRE+16] = 2 }
-        if expected!=2 { s[FIRE+148] = 2 }
-        s[SOURCE+148] = 8
-        advance_pair(mut s,10,12)
-        assert s[RESULT]==expected && s[TICK]==1
-        assert s[SCORE]==0 && s[BANKED]==0 && s[NEXT_ARENA]==CLOT
-        advance_pair(mut s,8,8)
-        assert s[TICK]==1 && s[FUSE+16]==0 && s[FUSE+148]==0
+        start_pair(mut s, 10, CLOT)
+        if expected != 1 { s[FIRE + 16] = 2 }
+        if expected != 2 { s[FIRE + 148] = 2 }
+        s[SOURCE + 148] = 8
+        advance_pair(mut s, 10, 12)
+        assert s[RESULT] == expected && s[TICK] == 1
+        assert s[SCORE] == 0 && s[BANKED] == 0 && s[NEXT_ARENA] == CLOT
+        advance_pair(mut s, 8, 8)
+        assert s[TICK] == 1 && s[FUSE + 16] == 0 && s[FUSE + 148] == 0
     }
 }
 
 test "pair input validation and switching back to a solo duel" {
     let s = fixture()
-    start_pair(mut s,1,0)
-    advance_pair(mut s,15,-1)
-    advance_pair(mut s,13,16)
-    advance(mut s,2,1)
-    assert s[TICK]==2 && s[YOU]==16 && s[CPU]==148
-    assert s[FUSE+16]==0 && s[FUSE+148]==0
-    start_arena(mut s,1,VEIN,250)
-    advance_pair(mut s,10,12)
-    assert s[PAIR]==0 && s[TICK]==0 && s[SCORE]==250 && s[CPU + COOLDOWN]==55
-    advance(mut s,2,0)
-    assert s[YOU]==17 && s[CPU + COOLDOWN]==54
+    start_pair(mut s, 1, 0)
+    advance_pair(mut s, 15, -1)
+    advance_pair(mut s, 13, 16)
+    advance(mut s, 2, 1)
+    assert s[TICK] == 2 && s[YOU] == 16 && s[CPU] == 148
+    assert s[FUSE + 16] == 0 && s[FUSE + 148] == 0
+    start_arena(mut s, 1, VEIN, 250)
+    advance_pair(mut s, 10, 12)
+    assert s[PAIR] == 0 && s[TICK] == 0 && s[SCORE] == 250 && s[CPU + COOLDOWN] == 55
+    advance(mut s, 2, 0)
+    assert s[YOU] == 17 && s[CPU + COOLDOWN] == 54
 }
 
 test "generated pair inputs preserve symmetry and deterministic state" (seed: u64, mut t: std.Tape) {
@@ -103,91 +103,91 @@ test "generated pair inputs preserve symmetry and deterministic state" (seed: u6
     let replica = fixture()
     let board = t.pick(65536).to_i32()
     let arena = t.pick(4).to_i32()
-    start_pair(mut s,board,arena)
-    start_pair(mut replica,board,arena)
+    start_pair(mut s, board, arena)
+    start_pair(mut replica, board, arena)
     for _ in 0..40 {
         let r = t.pick(5).to_i32()
         let w = t.pick(5).to_i32()
-        let red = t.pick(2).to_i32()*8
-        let white = t.pick(2).to_i32()*8
-        let span = 1+t.pick(15)
+        let red = t.pick(2).to_i32() * 8
+        let white = t.pick(2).to_i32() * 8
+        let span = 1 + t.pick(15)
         for i in 0..span {
-            let a = if i==0 { red+r } else { r }
-            let b = if i==0 { white+w } else { w }
-            advance_pair(mut s,a,b)
-            advance_pair(mut replica,a,b)
+            let a = if i == 0 { red + r } else { r }
+            let b = if i == 0 { white + w } else { w }
+            advance_pair(mut s, a, b)
+            advance_pair(mut replica, a, b)
         }
-        for j: u64 in 0..2420 { assert s[j]==replica[j] }
+        for j in 0..2420 { assert s[j] == replica[j] }
         for a in [YOU, CPU] {
-            assert s[TILE+foot(s,a)]==0
-            assert s[a + MOVE_TICKS]>=0 && s[a + MOVE_TICKS]<=9
-            assert s[a + COOLDOWN]>=0 && s[a + COOLDOWN]<=11
-            let active = 0i32
-            for p: u64 in 0..SIZE {
-                if s[FUSE+p]>0 {
-                    assert s[TILE+p]==0 && (s[OWNER+p]==8 || s[OWNER+p]==20)
-                    if s[OWNER+p]==a.to_i32() { active += 1 }
-                } else { assert s[DIR+p]==0 }
+            assert s[TILE + foot(s, a)] == 0
+            assert s[a + MOVE_TICKS] >= 0 && s[a + MOVE_TICKS] <= 9
+            assert s[a + COOLDOWN] >= 0 && s[a + COOLDOWN] <= 11
+            let active: i32 = 0
+            for p in 0..SIZE {
+                if s[FUSE + p] > 0 {
+                    assert s[TILE + p] == 0 && (s[OWNER + p] == 8 || s[OWNER + p] == 20)
+                    if s[OWNER + p] == a.to_i32() { active += 1 }
+                } else { assert s[DIR + p] == 0 }
             }
-            assert active<=s[a + CAPACITY]
+            assert active <= s[a + CAPACITY]
         }
-        if s[RESULT]!=0 { break }
+        if s[RESULT] != 0 { break }
     }
 }
 
 test "pair mirrored chain reactions lock both drops for the same six ticks" {
     let s = fixture()
-    start_pair(mut s,1,0)
-    for p in [16u64,18,146,148] {
-        s[OWNER+p] = if p<82 { 8 } else { 20 }
-        s[REACH+p] = 2
-        s[FUSE+p] = if p==16 || p==148 { 2 } else { WICK }
+    start_pair(mut s, 1, 0)
+    for p in [16u64, 18, 146, 148] {
+        s[OWNER + p] = if p < 82 { 8 } else { 20 }
+        s[REACH + p] = 2
+        s[FUSE + p] = if p == 16 || p == 148 { 2 } else { WICK }
     }
     // Keep both actors outside the lanes while the chain reaches the crates.
     s[YOU] = 33
     s[CPU] = 131
-    advance_pair(mut s,0,0)
-    assert s[LINK+18]==2 && s[LINK+146]==2
-    assert s[FUSE+18]==DELAY+1 && s[FUSE+146]==DELAY+1
-    for _ in 0..5 { advance_pair(mut s,0,0) }
-    assert s[FUSE+18]==2 && s[FUSE+146]==2 && s[RESULT]==0
-    advance_pair(mut s,0,0)
-    assert s[FIRE+18]==FLAME && s[FIRE+146]==FLAME
-    assert s[RESULT]==3 && s[SCORE]==0
+    advance_pair(mut s, 0, 0)
+    assert s[LINK + 18] == 2 && s[LINK + 146] == 2
+    assert s[FUSE + 18] == DELAY + 1 && s[FUSE + 146] == DELAY + 1
+    for _ in 0..5 { advance_pair(mut s, 0, 0) }
+    assert s[FUSE + 18] == 2 && s[FUSE + 146] == 2 && s[RESULT] == 0
+    advance_pair(mut s, 0, 0)
+    assert s[FIRE + 18] == FLAME && s[FIRE + 146] == FLAME
+    assert s[RESULT] == 3 && s[SCORE] == 0
 }
 
 test "pair opposite players break the same crate pattern and get the same powers" {
     let s = fixture()
-    start_pair(mut s,1,0)
-    for p in [16u64,148] { s[DROP+p] = EXTRA }
-    advance_pair(mut s,0,0)
-    assert s[YOU + CAPACITY]==3 && s[CPU + CAPACITY]==3
-    for p in [16u64,148] { s[DROP+p] = POWER }
-    advance_pair(mut s,10,12)
-    assert s[REACH+16]==4 && s[REACH+148]==4
-    assert s[YOU + CHARGED]==0 && s[CPU + CHARGED]==0
-    for _ in 0..9 { advance_pair(mut s,2,4) }
-    for _ in 0..9 { advance_pair(mut s,3,1) }
-    for _ in 0..115 { advance_pair(mut s,0,0) }
-    assert s[RESULT]==0 && s[SCORE]==0
-    assert s[FIRE+19]>0 && s[FIRE+145]>0
-    for p: u64 in 0..82 {
-        assert s[TILE+p]==s[TILE+164-p]
-        assert s[FIRE+p]==s[FIRE+164-p]
+    start_pair(mut s, 1, 0)
+    for p in [16u64, 148] { s[DROP + p] = EXTRA }
+    advance_pair(mut s, 0, 0)
+    assert s[YOU + CAPACITY] == 3 && s[CPU + CAPACITY] == 3
+    for p in [16u64, 148] { s[DROP + p] = POWER }
+    advance_pair(mut s, 10, 12)
+    assert s[REACH + 16] == 4 && s[REACH + 148] == 4
+    assert s[YOU + CHARGED] == 0 && s[CPU + CHARGED] == 0
+    for _ in 0..9 { advance_pair(mut s, 2, 4) }
+    for _ in 0..9 { advance_pair(mut s, 3, 1) }
+    for _ in 0..115 { advance_pair(mut s, 0, 0) }
+    assert s[RESULT] == 0 && s[SCORE] == 0
+    assert s[FIRE + 19] > 0 && s[FIRE + 145] > 0
+    for p in 0..82 {
+        assert s[TILE + p] == s[TILE + 164 - p]
+        assert s[FIRE + p] == s[FIRE + 164 - p]
     }
 }
 
 test "pair arena hazards and the overtime deadline apply identically to both seats" {
     let s = fixture()
     for arena: i32 in 0..4 {
-        start_pair(mut s,83,arena)
-        s[TICK] = if arena==SYSTOLE { 598 } else { 3598 }
-        advance_pair(mut s,0,0)
-        assert s[RESULT]==0
-        if arena!=SYSTOLE {
-            s[PULSE] = INTERVAL-1
+        start_pair(mut s, 83, arena)
+        s[TICK] = if arena == SYSTOLE { 598 } else { 3598 }
+        advance_pair(mut s, 0, 0)
+        assert s[RESULT] == 0
+        if arena != SYSTOLE {
+            s[PULSE] = INTERVAL - 1
         }
-        advance_pair(mut s,0,0)
-        assert s[RESULT]==3
+        advance_pair(mut s, 0, 0)
+        assert s[RESULT] == 3
     }
 }

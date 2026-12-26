@@ -5,27 +5,27 @@ namespace bloodman
 // path search this follows moving drops, currents and delayed chain links.
 @export("duel_warning")
 pub fn blast_warning(s: [i32], mut hit: [i32]) {
-    let ahead = 18i32
+    let ahead: i32 = 18
     let soon = false
     let live = false
     let burning = false
-    for p: u64 in 0..SIZE {
+    for p in 0..SIZE {
         hit[p] = 0
-        if s[FIRE+p]>0 { burning = true }
-        if s[FUSE+p]>0 {
+        if s[FIRE + p] > 0 { burning = true }
+        if s[FUSE + p] > 0 {
             live = true
-            if s[FUSE+p]<=ahead+1 { soon = true }
+            if s[FUSE + p] <= ahead + 1 { soon = true }
         }
     }
-    if s[RESULT]!=0 || !live || (!soon && !burning) { return }
+    if s[RESULT] != 0 || !live || (!soon && !burning) { return }
     let board = [0i32; 2420]
-    for i: u64 in 0..2420 { board[i] = s[i] }
-    for tick: i32 in 1..(ahead+1) {
-        world(mut board,0,0)
+    for i in 0..2420 { board[i] = s[i] }
+    for tick in 1..(ahead + 1) {
+        world(mut board, 0, 0)
         let more = false
-        for p: u64 in 0..SIZE {
-            if hit[p]==0 && board[FIRE+p]==FLAME { hit[p] = tick }
-            if board[FUSE+p]>0 { more = true }
+        for p in 0..SIZE {
+            if hit[p] == 0 && board[FIRE + p] == FLAME { hit[p] = tick }
+            if board[FUSE + p] > 0 { more = true }
         }
         if !more { break }
     }
