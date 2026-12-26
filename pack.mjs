@@ -4,6 +4,7 @@ const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').s
 const read = (f) => file(f, 'utf8')
 const data = (f) => file(f).toString('base64')
 const page = read('web/page.html')
+  .replace('@ICON@', data('web/favicon.svg'))
   .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))
   .replace('@CSS@', () => read('web/style.css'))
   .replace('@LICENSES@', () =>

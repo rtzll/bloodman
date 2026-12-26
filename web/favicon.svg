@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <radialGradient id="ink" cx="30%" cy="24%" r="80%">
+    <stop stop-color="#ff9e92"/>
+    <stop offset=".3" stop-color="#ff2d47"/>
+    <stop offset=".6" stop-color="#f50936"/>
+    <stop offset="1" stop-color="#950220"/>
+  </radialGradient>
+  <path fill="#9c0524" d="M0 18h6v6H0zM26 18h6v6h-6zM6 26h8v4h-2v2H6zM18 26h6v2h2v4h-8z"/>
+  <path fill="#ff1639" d="M0 18h4v4H0zM28 18h2v2h2v2h-4zM6 28h6v2H6zM18 28h6v2h-6z"/>
+  <path fill="url(#ink)" d="M10 0h4v2h4v2h2v2h2v2h2v2h2v2h2v12h-2v2h-4v2H10v-2H6v-2H4v-4H2v-6h2v-4h2V6h2V2h2Z"/>
+  <path fill="#ffb5a5" d="M8 6h2V4h2v2h2v2h-2v2h-2V8H8zM6 10h2v2H6zM6 28h2v1H6zM20 28h2v1h-2z"/>
+  <path fill="#fffaf4" d="M10 6h2v2h-2zM8 7h6v1H8zM11 4h1v6h-1z"/>
+  <path fill="#ff3652" d="M5 19h1v2H5zM9 22h1v1H9zM12 24h6v1h-6zM20 24h2v1h-2zM28 19h1v1h-1z"/>
+  <path fill="#120b10" d="M12 12h12v2h2v8h-2v2H12v-1h-2v-1H8v-8h4Z"/>
+  <path fill="#fffaf4" d="M12 15h4v6h-4zM20 15h4v6h-4z"/>
+</svg>
