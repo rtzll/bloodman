@@ -267,10 +267,10 @@ try {
       const sounds = []
       window.cues = () => [...walks, ...sounds]
       ws.onmessage = (e) => {
-        const [op] = JSON.parse(e.data)
+        const [op, , , , resuming] = JSON.parse(e.data)
         if (op === 'keys') return packets.push(e)
         deliver(e)
-        if (op !== 'go') return
+        if (op !== 'go' || resuming) return
         play = (kind, ...args) => {
           if (kind === STOP || kind === PLANT) sounds.push(kind === STOP ? 'click' : 'drop')
           return emit(kind, ...args)
@@ -278,21 +278,25 @@ try {
         press('step', friend.seat ? 4 : 2)
         releaseDirection('step')
         if (!friend.seat) plant()
-      }
-      window.releasePackets = () => {
-        ws.onmessage = deliver
-        for (const e of packets) deliver(e)
+        // Snapshot and release on this client's twelfth tick. Waiting for
+        // Playwright to visit both pages can trigger a real sync barrier.
+        const tick = advance
+        advance = () => {
+          tick()
+          if (s[0] !== 12) return
+          window.predictedCues = window.cues()
+          advance = tick
+          ws.onmessage = deliver
+          for (const packet of packets) deliver(packet)
+        }
       }
     })
   }
   await white.tap('#go')
-  await Promise.all(
-    both.map((p) => p.waitForFunction(() => mode === 'running' && s[0] === 12, null, timeout)),
-  )
+  await Promise.all(both.map((p) => p.waitForFunction(() => !!window.predictedCues, null, timeout)))
   assert.equal(await red.textContent('#stage-name'), 'Vein')
-  assert.deepEqual(await red.evaluate(() => window.cues()), [1, 0, 'click'])
-  assert.deepEqual(await white.evaluate(() => window.cues()), [0, 1])
-  await Promise.all(both.map((p) => p.evaluate(() => window.releasePackets())))
+  assert.deepEqual(await red.evaluate(() => window.predictedCues), [1, 0, 'click'])
+  assert.deepEqual(await white.evaluate(() => window.predictedCues), [0, 1])
   for (const p of both) {
     await p.waitForFunction(() => s[0] > 24, null, timeout)
     assert.deepEqual(await p.evaluate(() => window.cues()), [1, 1, 'click', 'drop'])
