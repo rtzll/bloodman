@@ -1,0 +1,34 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Check that the offline page matches the shipped Wasm and browser sources
+        run: |
+          node pack.mjs
+          git diff --exit-code -- index.html
+      - run: npm test
+      - name: Replay 32 duels in each arena
+        run: |
+          for arena in 0 1 2 3; do
+            node simulate.mjs 32 "$arena"
+          done
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npm run test:browser
