@@ -1,6 +1,6 @@
 # Bloodman
 
-A one-hit arcade duel written in [Blood](https://blood-lang.org/). Outplay the CPU across four arenas or send a friend a private duel link.
+A one-hit arcade duel powered by [Blood](https://blood-lang.org/). Outplay the CPU across four arenas or send a friend a private duel link.
 
 **[Play Bloodman](https://bloodman.christianrotzoll.com/)** · [Play offline](#play-offline) · [Challenge a friend](#challenge-a-friend)
 
@@ -44,6 +44,8 @@ A series lasts ten rounds. Each win earns one point. Draws count as a round and 
 - **Two scales.** The [same 60 × 50 grid](engine/ink.blood) draws the tiny figures on the board and their close-ups. The arena, buttons and keycaps share a sheet of glyphs.
 - **Nine voices.** [Blood synthesizes](engine/sound.blood) the wick, thumps, splashes and other sounds. [Web Audio](web/audio.ts) places them across the board. Try pausing and resuming a few times to hear the pitch change.
 
+Blood compiles to WebAssembly and runs the same simulation in both browsers. Strict TypeScript handles input, drawing, sound playback and the Cloudflare relay. [Effect](https://effect.website/) manages [duel connections](web/session.ts), browser capabilities and invitation requests. The browser and Worker validate messages against the [same schemas](web/protocol.ts).
+
 The trailer follows three seeded matches against the game’s CPU. Red’s inputs are scripted. The camera moves, close-ups and slow motion are part of the edit.
 
 ## Build and test
@@ -52,6 +54,7 @@ The [WebAssembly module](web/duel.wasm) is checked in. To repack the page and te
 
 ```sh
 npm ci
+npm run typecheck
 node pack.ts
 npm test
 npx playwright install --only-shell chromium webkit
@@ -68,7 +71,7 @@ just build
 just test
 ```
 
-`npm test` checks all 65,536 board seeds and 512 duels against a stationary player. `just test` also runs the native Blood tests and compares 32 replays per arena, tick by tick. Browser tests exercise the offline page in Chromium and WebKit at desktop and phone sizes. See the [testing and capture notes](docs/guide.md#testing-and-capture) for replay checks, fuzzing and a six-second gameplay capture.
+`npm test` checks all 65,536 board seeds, 512 duels against a stationary player, replay compatibility and multiplayer sessions. [Tear](https://github.com/anomalyco/tear) generates the connection sequences and Effect’s test clock advances through timeouts. `just test` also runs the native Blood tests and compares 32 replays per arena, tick by tick. Browser tests exercise the offline page in Chromium and WebKit at desktop and phone sizes. See the [testing and capture notes](docs/guide.md#testing-and-capture) for replay checks, fuzzing and a six-second gameplay capture.
 
 For multiplayer, run `npm run check:relay` and `npm run test:online`. The [multiplayer checks](docs/guide.md#multiplayer-checks) include a two-browser duel and a forced disconnect.
 

@@ -124,6 +124,8 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 
 | Command | What it checks |
 | --- | --- |
+| `npm run typecheck` | Strict TypeScript checks for browser code, development tools, Worker and tests |
+| `npm run test:session` | Virtual-clock checks and 256 generated sequences of socket changes, retries, delayed events and rematches |
 | `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
 | `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
 | `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
@@ -133,6 +135,8 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `npm run test:online -- --series` | All ten rounds, one player skipping the ending while the other watches, and a fresh series in the same room |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
+The [session tests](../session-test.ts) run the production connection code against a simulated socket and browser visibility events. Effect’s test clock advances through deadlines without waiting for wall time. [Tear](../session-property.ts) uses seed `20261226` by default. Try `PBT_SEED=42 PBT_MAX_RUNS=1000 npm run test:session` for another sequence. To repeat a failure, set `PBT_REPLAY` to the printed token and run `node session-property.ts`. Tear is a development dependency. Players need only a browser.
+
 The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.
 
 ### Hosting
@@ -141,7 +145,15 @@ The Worker serves the game and its share card. The game opens same-origin WebSoc
 
 To check a deployment you control, run `node relay/browser.ts --live`. This opens two real invitations on the configured domain and tests a complete duel, reconnect, rematch and replay. The default tests keep all play local.
 
+## Browser benchmarks
+
+Run `just bench` after installing the browsers. The [benchmark](../benchmark.ts) reports raw and gzip bytes for each build and writes individual timings to `target/benchmark.json`. Set `SAMPLES=30` to increase the sample count. To compare versions, put the earlier offline page, online page and bundled Worker in one directory as `offline.html`, `online.html` and `worker.mjs`, then run `npm run bench -- path/to/directory`.
+
+The benchmark alternates versions after a warm-up. It serves the HTML locally in desktop Chromium and phone-sized WebKit. Startup runs from navigation to the first ready frame. Input runs from a synthetic right-arrow keydown until the game has drawn the first move on Pulse seed 1. Both pages run solo with the mixer initialized. The results exclude hardware input latency, display scanout and the network trip to a friend.
+
 ## Testing and capture
+
+Playwright routes live sound through a silent gain node in its own pages. Offline audio rendering still checks the mix and supplies the demo soundtrack.
 
 Blood advances one tick at 60 Hz. A recording stores the arena, starting score, seed, rules version and changes to movement and planting at the engine boundary. The rival plays from the same state on replay. Frame timing and audio are outside the simulation.
 
