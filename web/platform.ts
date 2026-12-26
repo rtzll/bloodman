@@ -3,7 +3,7 @@ import * as Schema from 'effect/Schema'
 import * as Result from 'effect/Result'
 
 type Key = 'bloodmanBest' | 'bloodmanSound' | 'bloodmanArena' | 'bloodmanReplay'
-type Capability = 'Storage' | 'Clipboard' | 'Share' | 'Audio' | 'ReplayLink'
+type Capability = 'Clipboard' | 'Share' | 'Audio'
 const unavailable =
   <K extends Capability>(capability: K) =>
   (cause: unknown) =>
@@ -11,21 +11,12 @@ const unavailable =
 
 // A denied browser capability must never interrupt a duel. Handle each
 // expected failure at the boundary, leaving defects visible to the caller.
-const read = (key: Key) =>
-  Effect.try({
-    try: () => localStorage.getItem(key),
-    catch: unavailable('Storage'),
-  })
 export function load(key: Key) {
-  return Effect.runSync(read(key).pipe(Effect.orElseSucceed(() => null)))
+  return Result.getOrNull(Result.try(() => localStorage.getItem(key)))
 }
+
 export function save(key: Key, value: string) {
-  return Effect.runSync(
-    Effect.try({
-      try: () => localStorage.setItem(key, value),
-      catch: unavailable('Storage'),
-    }).pipe(Effect.isSuccess),
-  )
+  return Result.isSuccess(Result.try(() => localStorage.setItem(key, value)))
 }
 
 const arena = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 }))
@@ -41,12 +32,7 @@ export function progress() {
 
 export function link(fragment: string) {
   if (fragment.length > 1_333_336) return null
-  return Effect.runSync(
-    Effect.try({
-      try: () => atob(fragment),
-      catch: unavailable('ReplayLink'),
-    }).pipe(Effect.orElseSucceed(() => null)),
-  )
+  return Result.getOrNull(Result.try(() => atob(fragment)))
 }
 
 export function copy(text: string, label: string) {
@@ -84,12 +70,7 @@ export function share(url: string) {
 }
 
 export function audioContext() {
-  return Effect.runSync(
-    Effect.try({
-      try: () => new AudioContext({ latencyHint: 'interactive' }),
-      catch: unavailable('Audio'),
-    }).pipe(Effect.orElseSucceed(() => null)),
-  )
+  return Result.getOrNull(Result.try(() => new AudioContext({ latencyHint: 'interactive' })))
 }
 
 export function changeAudio(action: () => Promise<void>) {

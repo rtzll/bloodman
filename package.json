@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
-    "test": "node test.ts && node steering-test.ts && node replay-test.ts && node protocol-test.ts && npm run test:session",
+    "test": "node test.ts && node steering-test.ts && node replay-test.ts && node platform-test.ts && node protocol-test.ts && npm run test:session",
     "test:session": "node session-test.ts && node session-property.ts",
     "test:duels": "node pair-test.ts && node network-test.ts",
     "test:browser": "node browser.ts && node arenas.ts",
