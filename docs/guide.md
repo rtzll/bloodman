@@ -78,7 +78,7 @@ The [nine synthesized voices](../engine/sound.blood) include the bubble, wick, d
 
 ## Replays
 
-Use **Watch replay** at the end or press **V** at the start. A shared link opens with **Watch replay** as the main action. Playback respects pause and mute. Pause and choose **Exit replay** to return to your own run. The browser keeps your most recent duel when storage is available. **Copy link** puts the inputs in the URL fragment. Replay links need the same build at the same address. A file link points to your local copy. Localhost links work on the machine serving the game. Recordings from the previous one-win and first-to-three builds use the original rival and timing. Other incompatible recordings show **Replay unavailable**.
+Use **Watch replay** at the end or press **V** at the start. A shared link opens with **Watch replay** as the main action. Playback respects pause and mute. Pause and choose **Exit replay** to return to your own run. The browser keeps your most recent duel when storage is available. When the game runs over HTTP or HTTPS, **Copy link** puts the inputs in the URL fragment. The recipient needs access to the same build at that address. Localhost links work on the machine serving the game. When you open the HTML file directly, you can still watch your replay. The game hides **Copy link** to keep your local file path private. Recordings from the previous one-win and first-to-three builds use the original rival and timing. Other incompatible recordings show **Replay unavailable**.
 
 ## Testing and capture
 

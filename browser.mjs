@@ -127,7 +127,7 @@ for (const [browser, width, height, touch] of [
     }
     await finish()
     assert.deepEqual(await p.evaluate(() => [s[2], saved.length, $('go').textContent]), [2, 1, 'Retry Pulse'])
-    assert.deepEqual(await buttons(), ['sound', 'go', 'watch', 'copy'])
+    assert.deepEqual(await buttons(), ['sound', 'go', 'watch'])
     await image('over')
     const original = await p.evaluate(() => [...s, best])
     await p.click('#watch')

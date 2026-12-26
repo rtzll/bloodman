@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 await mkdir('target', { recursive: true })
 const browser = await chromium.launch()
 try {
@@ -23,7 +23,19 @@ try {
       if (!s.every((v, i) => v === frozen[i])) throw Error('ending changed the simulation')
     }
   })
-  const url = new URL('index.html?seed=1', import.meta.url).href
+  // Exercise sharing on a web origin, with all requests fulfilled locally.
+  const url = 'https://bloodman.test/?seed=1'
+  const body = await readFile(new URL('index.html', import.meta.url))
+  await p.route('https://bloodman.test/**', (route) => route.fulfill({ contentType: 'text/html', body }))
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copiedReplay = text
+        },
+      },
+    })
+  })
   await p.goto(url)
   await p.evaluate(() => document.fonts.ready)
   const snap = async (label) => {
@@ -157,7 +169,12 @@ try {
     assert.deepEqual(await state(), ['over', i, bank])
     assert.equal(await p.textContent('#go'), 'Retry ' + names[i])
     await panelFits()
-    await p.goto(url + '&test=' + i + '#watch=' + text)
+    assert(await p.isVisible('#copy'))
+    await p.dispatchEvent('#copy', 'click')
+    const link = await p.evaluate(() => window.copiedReplay)
+    assert.equal(link, url + '#watch=' + text)
+    await p.goto('about:blank')
+    await p.goto(link)
     assert.equal(await p.textContent('#start-label'), 'Watch replay')
     await p.dispatchEvent('#start', 'click')
     const result = await p.evaluate(() => {

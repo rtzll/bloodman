@@ -39,6 +39,9 @@ if (location.hash.startsWith('#watch=')) {
     saved = null
   }
 }
+// A file URL includes the player's local folders and only works on their machine.
+const shareable = location.protocol === 'https:' || location.protocol === 'http:'
+$('copy').hidden = !shareable
 const seedParam = new URL(location.href).searchParams.get('seed')
 const digits = (n) => String(min(999999, max(0, round(n)))).padStart(6, '0')
 function update() {
@@ -145,7 +148,7 @@ function watch() {
   start()
 }
 async function copyReplay() {
-  if (!saved) return
+  if (!saved || !shareable) return
   const url = new URL(location.href)
   url.hash = 'watch=' + btoa(encodeMatch(rules, saved))
   try {
