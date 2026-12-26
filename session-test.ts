@@ -69,7 +69,9 @@ export function trial() {
         onOpen: (c) => {
           channel = c
         },
-        onPacket: (...args) => packets.push(args),
+        onPacket: (...args) => {
+          packets.push(args)
+        },
         onInvitation: (text) => invitations.push(text),
         onWait: () => {
           waits++

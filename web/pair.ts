@@ -85,9 +85,9 @@ export class PairTimeline {
     this.tracks[this.seat] += command.toString(16)
     this.reconcile(true)
   }
-  receive(at: number, keys: string) {
+  receive(at: number, keys: string): 'InvalidSequence' | undefined {
     if (at !== this.remote.length || !/^[0-48-9abc]{1,6}$/.test(keys) || at + keys.length > 5100)
-      throw Error('Invalid input sequence')
+      return 'InvalidSequence'
     this.tracks[1 - this.seat] += keys
     const age = Math.max(0, this.local.length - this.remote.length + 1)
     const error = age - this.latency

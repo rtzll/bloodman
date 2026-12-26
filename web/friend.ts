@@ -165,9 +165,9 @@ function installDuel() {
       )
     }
 
-    function prepare(number: number, seed: number, offset = 0) {
+    function prepare(number: number, seed: number, offset = 0): 'MissingInputs' | undefined {
       const tapes = offset && timeline ? timeline.tracks.map((track) => track.slice(0, offset)) : ['', '']
-      if (tapes.some((track) => track.length !== offset)) throw Error('Missing confirmed inputs')
+      if (tapes.some((track) => track.length !== offset)) return 'MissingInputs'
       round = number
       sent = offset
       holding = holdSent = false
@@ -209,7 +209,7 @@ function installDuel() {
       transmit('sync', round, 0)
     }
 
-    function receive(...[op, a, b, c, d, rtts]: RelayMessage) {
+    function receive(...[op, a, b, c, d, rtts]: RelayMessage): void | import('./session.ts').SyncIssue {
       if (op === 'sync') {
         if (c) {
           if (d === 'hold' && !syncing) {
@@ -243,19 +243,21 @@ function installDuel() {
           if (finished) return transmit('end', round, c, timeline.checksum())
           clock = c / 60
         } else if (d) {
-          prepare(a, b, c)
+          const issue = prepare(a, b, c)
+          if (issue) return issue
           scenery()
           update()
           clock = c / 60
-        } else if (a !== round || mode !== 'staged') return stop('Out of sync')
+        } else if (a !== round || mode !== 'staged') return 'UnexpectedRound'
         timeline.tune(rtts)
         change('running')
         // Hold only the opening fraction of a second. Keep accepting input.
         acc = -startWait(seat, rtts) / 1000
         finish()
       } else if (op === 'keys' && !syncing && !finished) {
-        if (a !== round) return stop('Out of sync')
-        timeline.receive(b, c)
+        if (a !== round) return 'UnexpectedRound'
+        const issue = timeline.receive(b, c)
+        if (issue) return issue
         dirty = true
         finish()
       } else if (op === 'done') {

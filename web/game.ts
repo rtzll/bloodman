@@ -1,8 +1,9 @@
 const keys: Record<string, number> = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4, KeyW: 1, KeyD: 2, KeyS: 3, KeyA: 4 }
 const held = new Map<string | number, number>(),
   old = new Int32Array(s.length)
-let mode = 'ready',
-  previous: string,
+type GameMode = 'ready' | 'link' | 'intro' | 'staged' | 'running' | 'help' | 'paused' | 'ending' | 'round' | 'over'
+let mode: GameMode = 'ready',
+  previous: GameMode = 'ready',
   buffered = 0,
   bufferTime = 0,
   slideTurn = 0,
@@ -85,7 +86,7 @@ function controls() {
   if (friend) friend.controls()
   $('touch').inert = !!replayInput || !['ready', 'intro', 'staged', 'running'].includes(mode)
 }
-function change(next: string) {
+function change(next: GameMode) {
   if (finale && next !== 'ending') clearFinale()
   if (next === 'intro') sizeFaceOff(true)
   if (mode === 'intro' && next !== mode) {

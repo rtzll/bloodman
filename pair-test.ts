@@ -32,6 +32,19 @@ function device() {
 const red = device(),
   white = device(),
   reference = device()
+// Rejected input must leave both the live state and the confirmation cursor unchanged.
+red.reset(0, 0)
+const check = new PairTimeline(0, red.s, red.step, () => assert.fail('invalid input committed'))
+for (const [at, keys] of [
+  [1, '1'],
+  [0, 'f'],
+  [0, '0000000'],
+] as const) {
+  assert.equal(check.receive(at, keys), 'InvalidSequence')
+  assert.equal(check.tick, 0)
+  assert.equal(check.remote, '')
+  assert.deepEqual(check.confirmed, red.s)
+}
 const counts = [0, 0, 0, 0]
 let ticks = 0,
   stalls = 0,
@@ -60,7 +73,7 @@ for (let seed = 0; seed < 128; seed++) {
       if (!delaying && sent[id] < self.local.length) {
         const batch = self.local.slice(sent[id], sent[id] + 6)
         const earlier = peer.state[1 - id ? 8 : 20]
-        peer.receive(sent[id], batch)
+        assert.equal(peer.receive(sent[id], batch), undefined)
         if (earlier !== peer.state[1 - id ? 8 : 20]) rewinds++
         sent[id] += batch.length
       }

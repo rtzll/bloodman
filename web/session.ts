@@ -2,17 +2,14 @@ import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { readInvitation, readRelay, type PlayerMessage, type RelayMessage } from './protocol.ts'
 
+export type SyncIssue = 'MissingInputs' | 'InvalidSequence' | 'UnexpectedRound' | 'InvalidMessage'
+
 type Credentials = { room: string; key: string; ticket?: string }
 type Failure =
   | {
-      _tag:
-        | 'RelayUnavailable'
-        | 'RateLimited'
-        | 'InviteUnavailable'
-        | 'ConnectionLost'
-        | 'OutOfSync'
-        | 'SeatUnavailable'
+      _tag: 'RelayUnavailable' | 'RateLimited' | 'InviteUnavailable' | 'ConnectionLost' | 'SeatUnavailable'
     }
+  | { _tag: 'OutOfSync'; reason: SyncIssue }
   | { _tag: 'Ended'; reason: string }
 
 const messages = {
@@ -35,7 +32,7 @@ interface Options {
   onOpen(channel: Channel): void
   onInvitation(fragment: string): void
   onWait(): void
-  onPacket(...packet: RelayMessage): void
+  onPacket(...packet: RelayMessage): void | SyncIssue
   canResume(): boolean
   playing(): boolean
 }
@@ -151,7 +148,8 @@ export function duelSession(options: Options, net: Network): Effect.Effect<never
             net.open(room, ['bloodman', options.rules, key, ...(ticket ? [ticket] : [])]),
           )
           if (Result.isFailure(opened)) return fail({ _tag: 'RelayUnavailable' })
-          const ws = (socket = opened.success)
+          const ws = opened.success
+          socket = ws
           after('handshake', 8000, () => fail({ _tag: 'RelayUnavailable' }))
           ws.onclose = (event) => {
             if (closed || socket !== ws) return
@@ -163,7 +161,7 @@ export function duelSession(options: Options, net: Network): Effect.Effect<never
           ws.onmessage = (event) => {
             if (closed || socket !== ws || ws.readyState !== 1) return
             const packet = readRelay(event.data)
-            if (!packet) return fail({ _tag: 'OutOfSync' })
+            if (!packet) return fail({ _tag: 'OutOfSync', reason: 'InvalidMessage' })
             if (packet[0] === 'seat') {
               if (packet[1] !== Number(!!options.guest)) return fail({ _tag: 'SeatUnavailable' })
               cancel('handshake')
@@ -181,7 +179,12 @@ export function duelSession(options: Options, net: Network): Effect.Effect<never
               cancel('label')
             }
             const delivered = Result.try(() => options.onPacket(...packet))
-            if (Result.isFailure(delivered)) fail({ _tag: 'OutOfSync' })
+            if (Result.isFailure(delivered)) {
+              // Keep unexpected rendering or Wasm defects distinct from malformed input.
+              closed = true
+              return resume(Effect.die(delivered.failure))
+            }
+            if (delivered.success) fail({ _tag: 'OutOfSync', reason: delivered.success })
           }
         }
         visibility.addEventListener('visibilitychange', visibilityChanged)
@@ -215,6 +218,12 @@ export function startDuel(options: Options, stop: (message: string) => void) {
     session.pipe(
       Effect.catch((error) =>
         Effect.sync(() => stop(error._tag === 'Ended' ? error.reason : messages[error._tag])),
+      ),
+      Effect.catchDefect((defect) =>
+        Effect.sync(() => {
+          console.error(defect)
+          stop('Duel ended')
+        }),
       ),
     ),
   )
