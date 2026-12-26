@@ -31,7 +31,6 @@ const meta = `<script>const engineDownload=fetch("${engineFile}").catch(()=>Resp
 <meta name="twitter:image:alt" content="${alt}">`
 const online = [script('truce'), script('friend')].join('\n')
 const page = gamePage(true)
-  .replace('</style>', () => read('web/friend.css') + '</style>')
   .replace('</main>', () => '</main>' + read('web/friend.html'))
   .replace('<script>', () => '<script>\n' + online + '\n</script>\n<script>')
   .replace(/<meta name="description"[^>]*>/, () => meta)

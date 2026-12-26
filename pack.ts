@@ -57,10 +57,13 @@ function libraries(online: boolean) {
 }
 
 export function gamePage(online = false) {
+  const styles = [read('web/style.css')]
+  if (online) styles.push(read('web/friend.css'))
+  const css = transformSync(styles.join('\n'), { loader: 'css', minify: true }).code
   return read('web/page.html')
     .replace('@ICON@', data('web/favicon.svg'))
     .replace('@FONT@', data('assets/openmono-game.woff2'))
-    .replace('@CSS@', () => read('web/style.css'))
+    .replace('@CSS@', () => css)
     .replace('@LICENSES@', () =>
       [
         'LICENSE',
