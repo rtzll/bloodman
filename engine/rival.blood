@@ -39,17 +39,25 @@ priv fn distance(p: u64, q: u64) -> i32 {
     (if dx<0 { -dx } else { dx }) + (if dy<0 { -dy } else { dy })
 }
 
-// Each rival has the same feet, pickups and need to escape. Only the
-// decisions change. Replay the former all-rounder for pre-rival tapes.
-priv fn style(s: [i32]) -> i32 {
-    if s[RECORDING]==1 { -1 } else { s[ARENA] }
+// Early recordings used the same rival in every arena.
+@derive(Copy)
+priv enum Personality { Classic, Rookie, Trickster, Hunter, Executioner }
+
+priv fn personality(s: [i32]) -> Personality {
+    if s[RECORDING] == 1 { return .Classic }
+    match s[ARENA] {
+        arena if arena == VEIN => .Trickster,
+        arena if arena == CLOT => .Hunter,
+        arena if arena == SYSTOLE => .Executioner,
+        _ => .Rookie,
+    }
 }
 
 priv fn rival_delay(s: [i32]) -> i32 {
     let extra = s[CPU+9]==3
-    if style(s)==0 { return if extra { 73 } else { 105 } }
+    if personality(s) is .Rookie { return if extra { 73 } else { 105 } }
     // The Executioner can follow its opening move on the very next tile.
-    if style(s)==SYSTOLE { return 15 }
+    if personality(s) is .Executioner { return 15 }
     if extra { 55 } else { 86 }
 }
 
@@ -94,9 +102,9 @@ priv fn downstream(s: [i32], p: u64, prey: u64) -> bool {
 }
 
 priv fn ambush(s: [i32], p: u64, prey: u64) -> bool {
-    let kind = style(s)
-    if kind==VEIN { return downstream(s,p,prey) }
-    if kind==CLOT || kind==SYSTOLE {
+    let kind = personality(s)
+    if kind is .Trickster { return downstream(s,p,prey) }
+    if kind is .Hunter | .Executioner {
         let exit = ahead(s)
         return exit!=prey && target(s,p,exit)==100
     }
@@ -118,7 +126,8 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
     let tail: u64 = 1
     let best = -9999i32
     let dir = 0i32
-    let reserve = if style(s)==SYSTOLE { 150 } else { 60 }
+    let kind = personality(s)
+    let reserve = if kind is .Executioner { 150 } else { 60 }
     while head<tail {
         let p = queue[head]
         head += 1
@@ -128,9 +137,9 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
             let chance = target(s,p,prey)
             let value = 0-7*distance(p,prey)-4*n
             if chance==100 { value += 26 }
-            if style(s)==0 && distance(p,prey)<=1 { value -= 14 }
-            if style(s)==VEIN && s[DROP+p]==KICK && s[CPU+4]==0 { value += 48 }
-            if ambush(s,p,prey) { value += if style(s)==CLOT { 39 } else { 29 } }
+            if kind is .Rookie && distance(p,prey)<=1 { value -= 14 }
+            if kind is .Trickster && s[DROP+p]==KICK && s[CPU+4]==0 { value += 48 }
+            if ambush(s,p,prey) { value += if kind is .Hunter { 39 } else { 29 } }
             if s[DROP+p]>0 && s[CPU+6]==0 { value += 29 }
             if s[DROP+p]==KICK && s[CPU+4]==0 { value += 21 }
             if s[DROP+p]==EXTRA && s[CPU+9]==2 { value += 21 }
@@ -177,8 +186,9 @@ priv fn counter(s: [i32], p: u64) -> i32 {
 // A second plant in the path of a live fuse turns a corner. Only
 // commit when the full chain forecast still leaves a timed escape.
 priv fn attack(mut s: [i32], p: u64) -> bool {
-    if s[CPU+7]!=0 || (style(s)>=0 && !open(s,p)) { return false }
-    if style(s)==SYSTOLE && !available(s,CPU) { return false }
+    let kind = personality(s)
+    if s[CPU+7]!=0 || (!(kind is .Classic) && !open(s,p)) { return false }
+    if kind is .Executioner && !available(s,CPU) { return false }
     let plan = [0i32; 165]
     forecast(s,mut plan,p)
     let escape = route(s,plan,true)
@@ -192,17 +202,17 @@ priv fn think(mut s: [i32]) {
     let p = s[CPU].to_u64()
     let danger = [0i32; 165]
     forecast(s,mut danger,0)
-    let kind = style(s)
+    let kind = personality(s)
     let prey = foot(s,YOU)
     if margin(s,p)>105 {
-        if kind==VEIN {
+        if kind is .Trickster {
             let kick = counter(s,p)
             if kick!=0 && danger[p]!=1 {
                 walk(mut s,CPU,kick)
                 return
             }
         }
-        if kind==SYSTOLE && danger[p]>=60 && distance(p,prey)<=4 {
+        if kind is .Executioner && danger[p]>=60 && distance(p,prey)<=4 {
             if attack(mut s,p) { return }
         }
     }
@@ -212,10 +222,10 @@ priv fn think(mut s: [i32]) {
     for q: u64 in 0..SIZE {
         if s[FUSE+q]==0 || s[OWNER+q]!=YOU.to_i32() { continue }
         let notice = 16+(s[SEED]+q.to_i32()*19)%24
-        if kind==0 { notice -= 9 }
-        if kind==VEIN { notice += 4 }
-        if kind==CLOT { notice += 8 }
-        if kind==SYSTOLE { notice += 23 }
+        if kind is .Rookie { notice -= 9 }
+        if kind is .Trickster { notice += 4 }
+        if kind is .Hunter { notice += 8 }
+        if kind is .Executioner { notice += 23 }
         let t = s[FUSE+q]
         if t>notice {
             for j: u64 in 0..SIZE {
@@ -223,7 +233,7 @@ priv fn think(mut s: [i32]) {
             }
         }
     }
-    if danger[p]!=0 || margin(s,p)<=105 || (kind==SYSTOLE && margin(s,p)<=150) {
+    if danger[p]!=0 || margin(s,p)<=105 || (kind is .Executioner && margin(s,p)<=150) {
         let escape = route(s,danger,true)
         walk(mut s,CPU,escape)
         return

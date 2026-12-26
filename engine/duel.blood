@@ -116,7 +116,8 @@ priv fn volley(mut s: [i32], p: u64, d: i32, input: i32, white: i32) -> bool {
             if held!=back { continue }
         } else {
             // Rookie lets it stop. Trickster will risk a late return.
-            if style(s)==0 || s[FUSE+p]<(if style(s)==VEIN { 14 } else { 35 }) { continue }
+            let kind = personality(s)
+            if kind is .Rookie || s[FUSE+p] < (if kind is .Trickster { 14 } else { 35 }) { continue }
             if s[a+2]!=0 && s[a+5]!=back { continue }
         }
         if !rebound(mut s,p,back) { return false }

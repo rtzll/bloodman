@@ -1,5 +1,14 @@
 namespace bloodman
 
+test "early replays keep the classic rival in every arena" {
+    let s = fixture()
+    for arena in [0i32, VEIN, CLOT, SYSTOLE] {
+        start_arena(mut s, 1, arena, 0)
+        s[RECORDING] = 1
+        assert personality(s) is .Classic
+    }
+}
+
 test "Trickster aims upstream where a standing shot would miss" {
     let s = fixture()
     start_arena(mut s,1,VEIN,0)
@@ -35,7 +44,7 @@ test "Executioner links a second shot and turns out of its path" {
     think(mut s)
     assert s[FUSE+18]==WICK && s[CPU]==33 && s[CPU+7]==15
     s[RECORDING] = 1
-    assert style(s)==-1 && rival_delay(s)==86
+    assert personality(s) is .Classic && rival_delay(s) == 86
 }
 
 test "Rookie leaves a longer opening between plants" {

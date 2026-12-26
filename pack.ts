@@ -3,6 +3,9 @@ import { buildSync, transformSync } from 'esbuild'
 import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
 export const engineFile = 'duel-' + build + '.wasm'
+// This refactor matches the previous engine tick for tick. Keep replay links
+// and duel handshakes compatible. Other binaries get their own rules ID.
+const rules = build === 'a9b1df3ac5f4c578' ? '9fc9774cbef5d3aa' : build
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 
@@ -78,7 +81,7 @@ export function gamePage(online = false) {
     )
     .replace('@CODE@', () =>
       [
-        'const rules="' + build + '";',
+        'const rules="' + rules + '";',
         libraries(online),
         'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,loadQR} = Bloodman;' : '',

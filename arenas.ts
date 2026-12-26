@@ -261,6 +261,21 @@ try {
   })
   await p.goto(url)
   assert.deepEqual(await state(), ['ready', 2, 0])
+  // Recorded before the rival refactor. The Hunter reaches a stationary
+  // player on tick 1092 without changing the banked score.
+  const hunter = {
+    version: 1,
+    rules: '9fc9774cbef5d3aa',
+    rounds: [{ seed: 1, arena: 2, startScore: 500, inputs: [], ticks: 1092, result: 2, score: 500 }],
+  }
+  await p.goto(url + '&hunter=1#watch=' + Buffer.from(JSON.stringify(hunter)).toString('base64'))
+  assert.equal(await p.textContent('#start-label'), 'Watch replay')
+  await p.dispatchEvent('#start', 'click')
+  assert.deepEqual(await p.evaluate(() => {
+    for (let i = 0; i < 1092 && mode === 'running'; i++) advance()
+    finishHold()
+    return [s[0], s[2], s[1]]
+  }), [1092, 2, 500])
   const legacy = {
     version: 1,
     rules: 'f2c716e5869f7293',
