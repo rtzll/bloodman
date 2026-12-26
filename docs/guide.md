@@ -154,6 +154,8 @@ Run `just bench` after installing the browsers. The [benchmark](../benchmark.ts)
 
 The benchmark alternates versions after a warm-up. It serves the HTML locally in desktop Chromium and phone-sized WebKit. Startup runs from navigation to the first ready frame. Input runs from a synthetic right-arrow keydown until the game has drawn the first move on Pulse seed 1. Both pages run solo with the mixer initialized. The results exclude hardware input latency, display scanout and the network trip to a friend.
 
+The [rendering check](../render-test.ts) drives three seconds of play at simulated 60 and 120 Hz. Both runs plant a drop and escape the blast. The benchmark records draws and simulation ticks in `target/benchmark.json`. The current build must draw each tick once, produce the same game state at both rates, repaint a correction between ticks and draw once after a six-tick catch-up. These counts measure work requested from the renderer. Actual frame times and battery use depend on the device.
+
 ## Testing and capture
 
 Playwright routes live sound through a silent gain node in its own pages. Offline audio rendering still checks the mix and supplies the demo soundtrack.

@@ -122,6 +122,11 @@ try {
     release()
   }
   await white.waitForSelector('#qr')
+  if (!live) {
+    const [frame, paint] = await white.evaluate(() => [last, lastDraw])
+    await white.waitForFunction((start) => last >= start + 150, frame)
+    assert.equal(await white.evaluate(() => lastDraw), paint, 'idle board animated behind invitation')
+  }
   await white.tap('#share')
   await white.tap('#duplicate')
   assert.equal(await white.evaluate(() => window.sharedUrl === window.copied && !!window.copied), true)
@@ -145,6 +150,10 @@ try {
     assert(fits, 'invitation must be scannable without overlapping controls at ' + width)
   }
   await white.tap('#cancel')
+  if (!live) {
+    const paint = await white.evaluate(() => lastDraw)
+    await white.waitForFunction((before) => lastDraw > before && mode === 'ready', paint)
+  }
   await white.setViewportSize({ width: 390, height: 844 })
   await red.goto(url)
   await red.waitForSelector('#challenge')

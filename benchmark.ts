@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 import { getWorkerBundleDir } from '@cloudflare/build-output-utils'
 import { silenceSpeakers } from './silent-page.ts'
+import { gameplayFrames } from './render-test.ts'
 
 const count = Number(process.env.SAMPLES || 12)
 assert(Number.isInteger(count) && count >= 2 && count <= 200)
@@ -15,6 +16,7 @@ const versions = baseline ? ['before', 'after'] : ['after']
 const engines = new Map<string, Buffer>()
 const samples: { engine: string; version: string; build: string; startup: number; input: number }[] = []
 const sizes = []
+const rendering = []
 const files = {
   offline: 'index.html',
   online: 'dist/index.html',
@@ -107,8 +109,11 @@ for (const driver of [chromium, webkit]) {
           if (i >= 0) samples.push({ engine, version, build, ...result })
         }
       }
-      await p.unroute('**/*')
       for (const version of versions) {
+        await p.goto('https://bloodman.test/' + version + '?seed=1&arena=pulse')
+        await p.waitForFunction(() => performance.getEntriesByName('ready-frame').length === 1)
+        for (const run of await gameplayFrames(p, version === 'after'))
+          rendering.push({ engine, version, build, ...run })
         const rows = samples.filter((s) => s.engine === engine && s.version === version && s.build === build)
         const stat = (key: 'startup' | 'input') =>
           [0.5, 0.95]
@@ -121,10 +126,12 @@ for (const driver of [chromium, webkit]) {
             .join('/')
         console.log(engine, build, version, 'ms p50/p95', 'startup', stat('startup'), 'input', stat('input'))
       }
+      await p.unroute('**/*')
     }
   } finally {
     await browser.close()
   }
 }
+console.table(rendering)
 await mkdir('target', { recursive: true })
-await writeFile('target/benchmark.json', JSON.stringify({ count, sizes, samples }, null, 2))
+await writeFile('target/benchmark.json', JSON.stringify({ count, sizes, samples, rendering }, null, 2))

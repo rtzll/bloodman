@@ -1,4 +1,5 @@
 import { silenceSpeakers } from './silent-page.ts'
+import { gameplayFrames } from './render-test.ts'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -384,6 +385,7 @@ for (const [browser, width, height, touch] of [
       await checkStick(p, image, browser === chromium)
       await checkTouchLayout(p, width, height)
     }
+    await gameplayFrames(p)
     assert.deepEqual(errors, [])
     console.log(browser.name(), width, height, 'passed')
   } finally {
