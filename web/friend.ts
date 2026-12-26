@@ -87,18 +87,16 @@ function installDuel() {
     let encoder: Promise<typeof import('./qr.ts') | null> | undefined
     let channel: import('./session.ts').Channel
     let cancelConnection: (() => void) | undefined
-    let stalledAt = 0,
-      holding = false,
-      holdSent = false,
-      disposed = false
-    let timeline: InstanceType<typeof PairTimeline>,
-      round = 0,
-      sent = 0,
-      syncing = false,
-      finished = false,
-      accepted = false,
-      offered = false,
-      requested = false
+    // A hold can cross a submitted result on the wire, so synchronisation
+    // and round progression are independent.
+    type Flow = 'open' | 'holdRequested' | 'held' | 'reconnecting'
+    type Phase = 'playing' | 'checking' | 'confirmed' | 'offered' | 'requested'
+    let flow: Flow = 'open'
+    let phase: Phase = 'playing'
+    let disposed = false
+    let timeline: InstanceType<typeof PairTimeline>
+    let round = 0, sent = 0, stalledAt = 0
+    const canRematch = () => phase === 'confirmed' || phase === 'offered'
     const seat = Number(isGuest)
     const series = new DuelSeries()
     function tally() {
@@ -148,11 +146,10 @@ function installDuel() {
             })
           },
           onPacket: receive,
-          playing: () => mode === 'running' && !finished,
-          canResume: () => !!timeline && !accepted,
+          playing: () => mode === 'running' && phase === 'playing',
+          canResume: () => !!timeline && (phase === 'playing' || phase === 'checking'),
           onWait() {
-            syncing = true
-            holding = false
+            flow = 'reconnecting'
             change('link')
             show('Reconnecting', 'Waiting for both drops to return…', 'wait')
           },
@@ -166,10 +163,10 @@ function installDuel() {
       if (tapes.some((track) => track.length !== offset)) return 'MissingInputs'
       round = number
       sent = offset
-      holding = holdSent = false
+      flow = 'open'
       heard.clear()
       stalledAt = 0
-      finished = accepted = requested = offered = syncing = false
+      phase = 'playing'
       dialog.close()
       $('shell').dataset.seat = String(seat)
       $('go').disabled = false
@@ -198,7 +195,7 @@ function installDuel() {
       // The intro and mid-game sync both use 'staged'. A late intro
       // timer must never overwrite the live “Syncing…” label.
       channel.waitingLabel(() => {
-        if (disposed || holding || mode !== 'staged') return
+        if (disposed || flow === 'held' || mode !== 'staged') return
         waiting.textContent = 'Waiting for ' + color(1 - seat) + '…'
         waiting.hidden = false
       })
@@ -208,9 +205,9 @@ function installDuel() {
     function receive(...[op, a, b, c, d, rtts]: RelayMessage): void | import('./session.ts').SyncIssue {
       if (op === 'sync') {
         if (c) {
-          if (d === 'hold' && !syncing) {
-            holding = true
-            if (!finished) {
+          if (d === 'hold' && flow !== 'reconnecting') {
+            flow = 'held'
+            if (phase === 'playing') {
               timeline.settle()
               heard.clear()
               change('staged')
@@ -231,12 +228,12 @@ function installDuel() {
       } else if (op === 'echo') {
         if (a === round && mode === 'intro') transmit('echo', a, b)
       } else if (op === 'go') {
-        if (holding && d && a === round && c === timeline.tick) {
-          holding = holdSent = false
+        if (flow === 'held' && d && a === round && c === timeline.tick) {
+          flow = 'open'
           stalledAt = 0
           sent = c
           // An end packet can cross the barrier on its way to the relay.
-          if (finished) return transmit('end', round, c, timeline.checksum())
+          if (phase !== 'playing') return transmit('end', round, c, timeline.checksum())
           clock = c / 60
         } else if (d) {
           const issue = prepare(a, b, c)
@@ -250,21 +247,21 @@ function installDuel() {
         // Hold only the opening fraction of a second. Keep accepting input.
         acc = -startWait(seat, rtts) / 1000
         finish()
-      } else if (op === 'keys' && !syncing && !finished) {
+      } else if (op === 'keys' && flow !== 'reconnecting' && phase === 'playing') {
         if (a !== round) return 'UnexpectedRound'
         const issue = timeline.receive(b, c)
         if (issue) return issue
         dirty = true
         finish()
       } else if (op === 'done') {
-        if (accepted) return
+        if (phase !== 'checking') return
         series.finish(round, s[2])
         tally()
-        accepted = true
+        phase = 'confirmed'
         if (series.last && !reduce.matches) stillFriends()
         else if (mode === 'over') result()
-      } else if (op === 'again') {
-        offered = true
+      } else if (op === 'again' && phase === 'confirmed') {
+        phase = 'offered'
         if (mode === 'over') result()
       }
     }
@@ -275,8 +272,8 @@ function installDuel() {
       sent = timeline.local.length
     }
     function finish() {
-      if (finished || !timeline.confirmed[2]) return
-      finished = true
+      if (phase !== 'playing' || !timeline.confirmed[2]) return
+      phase = 'checking'
       flush()
       finishRound(recording, s)
       recording.pair = timeline.tracks.map((track) => track.slice(0, s[0]))
@@ -287,14 +284,14 @@ function installDuel() {
       outcome(seat && s[2] !== 3 ? 3 - s[2] : s[2])
     }
     function advance() {
-      if (syncing || finished) return
+      if (flow === 'reconnecting' || phase !== 'playing') return
       if (!timeline.canStep) {
         // A sleeping phone can lose connectivity without a WebSocket close.
         // Never keep playing past the prediction window on either device.
         const now = performance.now()
         stalledAt ||= now
-        if (!holdSent && now - stalledAt >= 200) {
-          holdSent = true
+        if (flow === 'open' && now - stalledAt >= 200) {
+          flow = 'holdRequested'
           transmit('hold', round)
         }
         if (now - stalledAt > 4000) channel.interrupt()
@@ -320,6 +317,8 @@ function installDuel() {
       finish()
     }
     function result() {
+      if (phase === 'playing') return
+      const accepted = phase !== 'checking'
       const { number, length, wins, last } = series
       const winner = s[2] === 3 ? 'Draw' : s[2] === seat + 1 ? 'You win' : 'Friend wins'
       const title = last && accepted ? 'Still friends?' : winner
@@ -332,23 +331,18 @@ function installDuel() {
         title +
         '</h2>' +
         (accepted ? '<div class="preview">' + score + '</div>' : '')
-      $('go').disabled = !accepted || requested
-      $('go').textContent = requested
-        ? 'Waiting…'
-        : !accepted
-          ? 'Checking…'
-          : offered
-            ? last
-              ? 'Accept series'
-              : 'Accept rematch'
-            : last
-              ? 'New series'
-              : 'Rematch'
+      $('go').disabled = !canRematch()
+      $('go').textContent = {
+        checking: 'Checking…',
+        confirmed: last ? 'New series' : 'Rematch',
+        offered: last ? 'Accept series' : 'Accept rematch',
+        requested: 'Waiting…',
+      }[phase]
       $('copy').textContent = 'Copy replay'
     }
     function primary() {
-      if (mode !== 'over' || !accepted || requested) return
-      requested = true
+      if (mode !== 'over' || !canRematch()) return
+      phase = 'requested'
       transmit('again', round)
       result()
     }

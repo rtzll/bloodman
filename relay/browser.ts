@@ -343,12 +343,16 @@ try {
   await red.click('#copy')
   const replay = await red.evaluate(() => window.copied)
   assert(replay.includes('#watch=') && !replay.includes('duel='))
+  assert.equal(await red.textContent('#go'), 'Rematch')
   await red.click('#go')
+  assert.equal(await red.textContent('#go'), 'Waiting…')
+  assert(await red.isDisabled('#go'))
   await white.waitForFunction(
     () => $('go').textContent === 'Accept rematch',
     null,
     timeout,
   )
+  assert(await white.isEnabled('#go'))
   // Withhold both input streams until each player reaches the prediction
   // limit. Each walks one tile on tick one and red also plants a drop.
   for (const p of both) {
