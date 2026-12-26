@@ -1,0 +1,85 @@
+namespace bloodman
+
+priv const ARENA: u64 = 5
+priv const ZONE: u64 = 2250
+priv const VEIN: i32 = 1
+priv const CLOT: i32 = 2
+priv const SYSTOLE: i32 = 3
+priv const SQUEEZE: u64 = 7
+priv const GROW: i32 = 360
+
+priv fn growth_ticks(s: [i32]) -> i32 {
+    if s[RECORDING]==1 || s[RECORDING]==2 { 600 } else { GROW }
+}
+
+priv const DRIFT: i32 = 18
+
+@export("duel_arena")
+pub fn select_arena(mut s: [i32], arena: i32) {
+    if s[TICK]!=0 || arena<0 || arena>SYSTOLE { return }
+    s[ARENA] = arena
+    for p: u64 in 0..SIZE { s[ZONE+p] = 0 }
+    if arena==VEIN {
+        // Counterflow along the two approaches. Clear a crate to open
+        // the passage. The banks and off-current lanes stay still.
+        for p: u64 in 48..56 {
+            s[ZONE+p] = 2
+            s[ZONE+164-p] = 4
+        }
+    }
+}
+
+priv fn current(mut s: [i32]) {
+    for p: u64 in 0..SIZE {
+        let d = s[ZONE+p]
+        if d==0 || s[DIR+p]!=0 || s[FUSE+p]<=DRIFT || s[LINK+p]>1 { continue }
+        if (WICK-s[FUSE+p])%DRIFT!=DRIFT-1 { continue }
+        if roll(mut s,p,d) {
+            let q = step(p,d)
+            // DIR 5..8 indicates a slower current. The next tile's
+            // current decides whether to continue once travel finishes.
+            s[DIR+q] = d+4
+            s[TRAVEL+q] = DRIFT
+        }
+    }
+}
+
+// Reserve both ends of a step. Keep a one-tile buffer so an escape
+// cannot disappear underneath a player. Only the original box pays.
+priv fn can_grow(s: [i32], p: u64) -> bool {
+    if !open(s,p) || s[FIRE+p]>0 || s[DROP+p]>0 { return false }
+    for a in [YOU, CPU] {
+        if distance(p,foot(s,a))<=1 || distance(p,s[a].to_u64())<=1 { return false }
+    }
+    true
+}
+
+priv fn regrow(mut s: [i32]) {
+    if s[PULSE]!=0 || s[TICK]>=3600 { return }
+    for p: u64 in 0..SIZE {
+        if s[ZONE+p]<=0 { continue }
+        if s[ZONE+p]>1 {
+            s[ZONE+p] -= 1
+        } else if can_grow(s,p) {
+            s[TILE+p] = 2
+            s[ZONE+p] = -1
+        } else {
+            // Give another full warning when the square clears.
+            s[ZONE+p] = 120
+        }
+    }
+}
+
+// Zero is resting. Positive ticks count down to closure and negative
+// ticks count up to reopening. Permanent overtime supersedes this cycle.
+priv fn beat(mut s: [i32]) {
+    let phase = s[TICK]%720
+    s[SQUEEZE] = if s[PULSE]>0 || phase<360 { 0 }
+        else if phase<600 { 600-phase } else { phase-720 }
+}
+
+priv fn margin(s: [i32], p: u64) -> i32 {
+    if s[PULSE]>0 { return s[EDGE+p]-s[PULSE] }
+    if s[SQUEEZE]!=0 && s[EDGE+p]==INTERVAL { return s[SQUEEZE] }
+    9999
+}

@@ -1,0 +1,10 @@
+{
+  "name": "bloodman",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs",
+    "test:browser": "node browser.mjs && node arenas.mjs"
+  },
+  "devDependencies": { "playwright": "1.66.1" }
+}

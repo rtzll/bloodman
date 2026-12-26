@@ -1,0 +1,57 @@
+namespace bloodman
+
+@derive(Copy)
+priv struct RunModel {}
+
+impl verify.Model<Checkpoint, i32> for RunModel {
+    fn init(_m: RunModel, mut out: Vec<Checkpoint>) { out.push(Checkpoint {}) }
+    fn actions(_m: RunModel, _s: Checkpoint, mut out: Vec<i32>) {
+        for result: i32 in 1..4 { out.push(result) }
+    }
+    fn step(_m: RunModel, s: Checkpoint, result: i32) -> Option<Checkpoint> {
+        .Some(finish(s,result,s.score+250))
+    }
+    fn check(_m: RunModel, s: Checkpoint, mut broken: Vec<verify.FailureId>) {
+        let won = finish(s,1,s.score+250)
+        if won.arena!=(s.arena+1)%4 || won.score!=won.arena*250 {
+            broken.push(verify.FailureId.invariant("victory", .Custom("wrong arena or total")))
+        }
+        if finish(s,2,s.score+10)!=s || finish(s,3,s.score+250)!=s {
+            broken.push(verify.FailureId.invariant("retry", .Custom("lost checkpoint")))
+        }
+    }
+}
+
+test "one win advances one arena and retries preserve the checkpoint" {
+    let model = verify.spec<RunModel, Checkpoint, i32>(RunModel {})
+    assert model.try_explore(.{ name:"bloodman" }).verdict is .Proved
+}
+
+test "only cleared arenas carry points and the fourth win completes the run" {
+    let s = fixture()
+    for arena: i32 in 0..4 {
+        let bank = arena*275
+        for result in [2i32,3,1] {
+            let stage = s[NEXT_ARENA]
+            let points = s[BANKED]
+            start_arena(mut s,1,stage,points)
+            assert s[ARENA]==arena && s[SCORE]==bank && s[YOU+4]==0
+            s[YOU+4] = 1
+            s[SCORE] += 25
+            if result!=1 { s[FIRE+16] = 5 }
+            if result!=2 {
+                s[FIRE+148] = 5
+                s[SOURCE+148] = 8
+            }
+            advance(mut s,0,0)
+            assert s[RESULT]==result
+            if result==1 {
+                assert s[SCORE]==bank+275
+                assert s[NEXT_ARENA]==(arena+1)%4 && s[BANKED]==s[NEXT_ARENA]*275
+            } else {
+                assert s[NEXT_ARENA]==arena && s[BANKED]==bank
+            }
+        }
+    }
+    assert s[SCORE]==1100
+}

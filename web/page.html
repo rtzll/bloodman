@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bloodman</title>
+<meta name="description" content="A tiny two-drop duel written in Blood. Plant a drop, turn a corner and watch the ink fly.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23f22442' d='M13 0 Q33 14 29 23 A14 13 0 0 1 3 19 Q4 13 13 0Z'/%3E%3Crect x='6' y='14' width='20' height='11' rx='5'/%3E%3Cpath stroke='white' stroke-width='3' d='M13 17v5m7-5v5'/%3E%3C/svg%3E">
+<style>@font-face{font-family:OpenMono;src:url(data:font/woff2;base64,@FONT@)}
+@CSS@</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <filter id="rough" x="-4%" y="-8%" width="108%" height="116%">
+   <feTurbulence type="fractalNoise" baseFrequency=".24 .53" numOctaves="3" seed="3" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.9" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+ </defs>
+</svg>
+<div class="grain"></div>
+<main id="shell" data-mode="ready">
+<header>
+ <div class="stats">
+  <div id="level"><span id="stage-number"></span><strong id="stage-name"></strong></div>
+  <div id="points">score<strong id="score">000000</strong></div>
+  <div id="record">best<strong id="best">000000</strong></div>
+ </div>
+ <h1 aria-label="Bloodman">
+  <svg viewBox="0 0 74 14" aria-hidden="true" fill="currentColor" fill-rule="evenodd" shape-rendering="crispEdges">
+   <path d="M0 0H6V1H7V2H8V6H7V8H8V12H7V13H6V14H0ZM3 3V6H5V3ZM3 8V11H5V8Z"/>
+   <path d="M9 0H12V11H15V14H9Z"/>
+   <!-- The two counters follow the silhouette of a planted drop. -->
+   <path id="letter-o" d="M18 0H23V1H24V2H25V12H24V13H23V14H18V13H17V12H16V2H17V1H18ZM20 2.5H21V4.5H22V7H22.5V10.5H22V11.5H19V10.5H18.5V7H19V4.5H20Z"/>
+   <use href="#letter-o" x="10"/>
+   <path d="M36 0H42V1H43V2H44V12H43V13H42V14H36ZM39 3V11H41V3Z"/>
+   <g fill="var(--white)">
+    <path d="M45 0H48V2H49V4H51V2H52V0H55V14H52V7H51V10H49V7H48V14H45Z"/>
+    <path d="M56 14V3H57V1H58V0H62V1H63V3H64V14H61V10H59V14ZM59 3V7H61V3Z"/>
+    <path d="M65 14V0H68V2H69V4H70V6H71V0H74V14H71V12H70V10H69V8H68V14Z"/>
+   </g>
+  </svg>
+ </h1>
+ <nav aria-label="Game controls">
+  <button id="pause" aria-label="Pause" title="Pause (P)" hidden></button>
+  <button id="help" aria-label="How to play" title="How to play (?)"></button>
+  <button id="sound" title="Sound (M)" aria-label="Sound" aria-pressed="true"></button>
+ </nav>
+</header>
+<section class="stage">
+ <aside id="human" class="player">
+  <canvas width="540" height="520" aria-hidden="true"></canvas>
+  <div class="identity"><b>you</b><div class="lives"></div></div>
+ </aside>
+ <div id="arena">
+  <canvas id="board" width="1824" height="1240" aria-label="Bloodman. You are the red drop at the top left. The white rival starts at the bottom right."></canvas>
+  <canvas id="rail" width="1824" height="1240" aria-hidden="true"></canvas>
+  <div id="panel" hidden>
+   <div id="message" aria-live="polite"></div>
+   <button id="go" class="action"></button>
+   <button id="again" class="text-btn" title="Restart (R)" hidden>Restart arena</button>
+   <div id="review" hidden>
+    <button id="watch" class="text-btn">Watch replay</button>
+    <button id="copy" class="text-btn">Copy link</button>
+   </div>
+  </div>
+ </div>
+ <aside id="rival" class="player">
+  <canvas width="540" height="520" aria-hidden="true"></canvas>
+  <div class="identity"><b>cpu</b><div class="lives"></div></div>
+ </aside>
+</section>
+<footer>
+ <div class="hint"><div class="keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div> move</div>
+ <div id="launch"><button class="action" id="start"><svg viewBox="0 0 10 11" fill="currentColor"><path d="M0 0h2v1h2v1h2v1h2v1h2v3H8v1H6v1H4v1H2v1H0Z"/></svg><span id="start-label">Play</span></button><small id="unavailable" hidden>Replay unavailable</small></div>
+ <button id="skip" class="text-btn" hidden>Skip</button>
+ <div id="status" role="status" hidden></div>
+ <div class="hint"><kbd>space</kbd> plant drop</div>
+</footer>
+<div id="touch">
+ <div id="pad" aria-label="Move">
+  <button data-dir="1" aria-label="Up">↑</button><button data-dir="4" aria-label="Left">←</button><button data-dir="2" aria-label="Right">→</button><button data-dir="3" aria-label="Down">↓</button>
+ </div>
+ <button id="plant" aria-label="Plant drop">plant</button>
+</div>
+</main>
+<noscript>Bloodman needs JavaScript and WebAssembly.</noscript>
+<script>
+'use strict';
+@CODE@
+</script>
+<!--
+@LICENSES@
+-->
+</body>
+</html>

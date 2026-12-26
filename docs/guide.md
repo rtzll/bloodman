@@ -1,0 +1,94 @@
+# Bloodman field guide
+
+[Back to Bloodman](../README.md) · [Controls](#controls) · [Arenas](#clear-all-four-arenas) · [Replays](#replays) · [Testing](#testing-and-capture)
+
+## Try a chain reaction
+
+From the project root, run `node serve.mjs` and open [the demo board](http://127.0.0.1:5192/?seed=1&arena=pulse). Move two squares right and plant a drop. Move two down and plant another. Go two left and one up to hide behind the gray block. The first drop will set off the second, opening three crates. Each link gets a rising note and up to 100 ms before it bursts. A shorter fuse always wins. Once the bright blast fades, walk back up and collect the double chevron in the top row. Plant a fresh drop, step left and walk right into it to kick it down the lane.
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrows or WASD | Hold or slide across the arrows |
+| Plant a drop | Space | Plant |
+| Start, continue or resume | Enter | Play |
+| Pause | P or Esc | Pause |
+| Restart arena | R | Pause → Restart arena |
+| Sound | M | Speaker |
+| Watch last replay | V | Arena result → Watch replay |
+| Rules | ? | Question mark |
+
+Hold a direction and press the next one just before a turn. You’ll keep moving around the pillar until the turn opens. Sliding a thumb across the arrows gives the same one-step assist.
+
+Each new arena opens with a 1.5-second face-off. Press Enter or tap the board to skip. Move or plant to start immediately with that input. Retries, replays and reduced motion skip the entrance.
+
+## Pickups and scoring
+
+A bright blast takes your only heart. Dark stains are safe. If both players get hit on the same tick, the duel ends in a draw. The drops below the board show how many you can plant. A shrinking ring gives you 2.2 seconds to get away, unless another blast reaches it first.
+
+The three crates around each starting loop hide one of each pickup. Each is worth 25 points.
+
+| Mark | Effect |
+| --- | --- |
+| Double chevron | Walk into either player’s planted drop to kick it. It slides until it meets a wall, crate, player or another drop. The fuse keeps ticking. Meet an incoming drop head-on to volley it back at twice the normal kick speed. |
+| Plus | Plant up to three drops at once, up from two. |
+| Red drop | Your next blast reaches four tiles in each direction instead of two. |
+
+With Kick, hold the direction **toward** an approaching drop as it reaches the next square. A white streak marks a volley. Both sides can return the same drop, including one drifting on a current. Its owner still spends the slot and the last kicker gets credit for the blast. A chain already ignited cannot be kicked.
+
+Kick and the third slot last for the duel. A duplicate charges your next blast. Red crates are worth 10 points. Gray blocks always stop a blast. Hitting the rival with your own blast earns 250 points. The best score and sound setting stay in the browser when storage is available.
+
+Each of these bonuses pays once per round.
+
+| Play | Points |
+| --- | --- |
+| Return | +100 on top of the 250 for knocking out the rival with its own drop |
+| Chain ×3 | +75 for starting a chain three drops deep |
+| Close call | +25 for escaping a rival blast by at most four ticks |
+
+After the last crate breaks or one minute passes, the outer lanes pulse red. Move toward the center. Every five seconds the pulsing lanes turn lethal and the next ring lights up.
+
+## Clear all four arenas
+
+Win once in each arena to finish the run. **Next arena** takes your score with you. If you lose, draw or restart, you retry the same arena with the points you had when you entered. Every attempt starts with a fresh board and fresh powers.
+
+The browser saves your next arena and score after each win when local storage is available. Clearing Systole shows your final score. **Play again** starts at zero in Pulse.
+
+1. **Pulse** is the original duel.
+2. **Vein** carries planted drops along two opposing currents. Follow the glowing chevrons. Crates and players can stop the flow.
+3. **Clot** restores broken crates after six seconds. Red fibres grow into the gap and an outline forms in the final two seconds. Regrowth waits for nearby players, pickups, fire and planted drops to clear. Only the first break earns points. Regrowth stops in overtime.
+4. **Systole** pulses every twelve seconds. The faint wave on the floor follows the heartbeat. Bright brackets mark the lanes that will close. Move inward during the four-second warning. The outside lane is lethal for two seconds, then opens again. Permanent overtime takes priority.
+
+For practice, open `?arena=pulse`, `?arena=vein`, `?arena=clot` or `?arena=systole`. Practice runs leave your saved arena and score alone. Use `just simulate 256 3` for Systole. Simulation IDs start at 0 for Pulse.
+
+## Boards and rival
+
+[The generator](../engine/arena.blood) keeps a fixed set of pillars and places 24, 26 or 28 crates. Every crate and hidden pickup has a partner across the center. Each player gets a loop around the nearest pillar and three closed exits out of four. A flood fill rejects starts with fewer than nine or more than 22 reachable tiles. Both sides can reach the central drop by breaking one or two crates. The symmetry and route checks draw on [Pommerman's board generator](https://github.com/MultiAgentLearning/playground/blob/master/pommerman/utility.py).
+
+[The rival](../engine/rival.blood) searches for cover, pickups and firing positions. Before planting, it predicts chain reactions and checks that it can escape. It commits to a step and only reacts to your drops late in the countdown. Rookie keeps a little distance and leaves time between plants. Trickster pursues Kick and aims from upstream. Hunter tries to cut off the next tile in your path, so a quick reversal can fool it. Executioner can plant twice on consecutive steps to send a chain around a corner. Use two drops to cut off a retreat. Once the rival picks up Kick, it can send a drop back down an open lane. The kick mechanic also appears in [BomberPengu](https://bomberpengu.online/) and the [Bomberman Online manual](https://www.digitpress.com/library/manuals/dreamcast/bomberman_online.pdf#page=4).
+
+To practice on the same board, use `?seed=0` through `?seed=65535`. Replays always use the original layout.
+
+## Picture and sound
+
+Blood shades them on a 60 × 50 character grid. The same image drives the small player and the large portrait. The keycaps and buttons use the same glyph sheet as the arena.
+
+The [nine synthesized voices](../engine/sound.blood) include the bubble, wick, double thump, glass fragments and splash. [The mixer](../web/audio.js) adds eight dry transients. Try toggling pause several times. Fast presses get quieter and climb in pitch. Each foot alternates, turns get a sharper accent and stained tiles add a wet sound. Kicks layer a sharp tap with a wet slide. Listen for the heartbeat to speed up in danger. The closing lanes and the floor in Systole keep the double beat in time. Each rival answers your two-note entrance with a different call. All four return when you clear Systole. Charged blasts and long chains briefly muffle the splash while leaving fuse ticks clear. A drop's location sets its stereo position. The fuse always speeds up at the same intervals.
+
+## Replays
+
+Use **Watch replay** at the end or press **V** at the start. A shared link opens with **Watch replay** as the main action. Playback respects pause and mute. Pause and choose **Exit replay** to return to your own run. The browser keeps your most recent duel when storage is available. **Copy link** puts the inputs in the URL fragment. Replay links need the same build at the same address. A file link points to your local copy. Localhost links work on the machine serving the game. Recordings from the previous one-win and first-to-three builds use the original rival and timing. Other incompatible recordings show **Replay unavailable**.
+
+## Testing and capture
+
+Blood advances one tick at 60 Hz. A recording stores the arena, starting score, seed, rules version and changes to movement and planting at the engine boundary. The rival plays from the same state on replay. Frame timing and audio are outside the simulation.
+
+- Blood’s test-only `verify` package checks advancement and retries across all four arenas. `just arenas` also checks saved scores, practice links and replay compatibility.
+- `just test` runs the Blood tests, board and packaging checks, and 32 full duels per arena. A second Wasm instance replays the saved commands and compares every state word at every tick.
+- `just simulate 256` compares a fixed set of seeds with a simple [sparring partner](../simulate.mjs). Its win rate helps compare builds and says little about human difficulty.
+- `just fuzz 100` generates action sequences with Blood’s `std.Tape`. Run the printed `blood test --replay` command to reproduce a reduced failure. These tokens belong to the test runner.
+
+Run `just browser` and `just arenas` after installing the browsers in the [build instructions](../README.md#build-and-test). Screenshots go to `target/`. Phone checks use emulated viewports.
+
+With Chromium, FFmpeg and Gifsicle installed, `just demo` records the opening chain and kick on Pulse seed 1. The [capture script](../demo.mjs) drives the engine at 60 Hz, renders every second tick and mixes the same events into 48 kHz stereo. It writes a six-second clip to `target/demo.mp4` and a loop to `target/demo.gif`. The [20-second trailer](demo.mp4) is a separate edit.

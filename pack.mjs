@@ -1,0 +1,29 @@
+import { readFileSync as file, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
+const read = (f) => file(f, 'utf8')
+const data = (f) => file(f).toString('base64')
+const page = read('web/page.html')
+  .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))
+  .replace('@CSS@', () => read('web/style.css'))
+  .replace('@LICENSES@', () =>
+    [
+      'LICENSE',
+      'assets/OpenMono-OFL.txt',
+      'assets/Rose-LICENSE.txt',
+      'assets/Blood-sounds-LICENSE.txt',
+      'THIRD_PARTY_NOTICES.txt',
+    ]
+      .map(read)
+      .join('\n'),
+  )
+  .replace('@CODE@', () =>
+    [
+      'const rules="' + build + '";',
+      read('web/replay.mjs').replace(/^export /gm, ''),
+      'const binary="' + data('web/duel.wasm') + '";',
+      'const foley="' + data('assets/foley.pcm') + '";',
+      ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'intro', 'game'].map((name) => read('web/' + name + '.js')),
+    ].join('\n'),
+  )
+writeFileSync('index.html', page)

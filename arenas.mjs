@@ -1,0 +1,318 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+await mkdir('target', { recursive: true })
+const browser = await chromium.launch()
+try {
+  const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  const errors = []
+  p.on('pageerror', (e) => errors.push(String(e)))
+  await p.addInitScript(() => {
+    window.requestAnimationFrame = () => 0
+    window.finishHold = () => {
+      if (mode !== 'ending') throw Error('duel did not end')
+      const frozen = s.slice()
+      for (let j = 0; j < 11 && mode === 'ending'; j++) {
+        loop(last + 110)
+        if (j === 2 && !reduce.matches) {
+          for (const id of [0, 1]) {
+            if (s[2] !== id + 1 && fragments[id].length < 200) throw Error('missing knockout ink')
+          }
+        }
+      }
+      if (!s.every((v, i) => v === frozen[i])) throw Error('ending changed the simulation')
+    }
+  })
+  const url = new URL('index.html?seed=1', import.meta.url).href
+  await p.goto(url)
+  await p.evaluate(() => document.fonts.ready)
+  const snap = async (label) => {
+    await p.evaluate(() => draw(0.37))
+    await p.screenshot({ path: 'target/arena-' + label + '.png' })
+  }
+  const panelFits = async () => {
+    assert(
+      await p.evaluate(() => {
+        const area = $('arena').getBoundingClientRect()
+        return [...$('panel').children].every((el) => {
+          if (el.hidden) return true
+          const rect = el.getBoundingClientRect()
+          return (
+            rect.top >= area.top &&
+            rect.bottom <= area.bottom &&
+            rect.left >= area.left &&
+            rect.right <= area.right
+          )
+        })
+      }),
+      'arena summary exceeds the board',
+    )
+  }
+  const finish = async (draw = false) =>
+    p.evaluate((draw) => {
+      if (mode === 'ready' || mode === 'intro') start(true)
+      if (draw) s[FIRE + 16] = 5
+      s[FIRE + 148] = 5
+      s[SOURCE + 148] = YOU
+      advance()
+      finishHold()
+      return [mode, s[2], s[5], s[1], checkpoint.arena, checkpoint.score]
+    }, draw)
+  const state = () => p.evaluate(() => [mode, s[5], s[1]])
+  const stored = () => p.evaluate(() => JSON.parse(localStorage.bloodmanArena))
+  const names = ['Pulse', 'Vein', 'Clot', 'Systole']
+  const count = names.length
+  for (let i = 0; i < count; i++) {
+    await p.keyboard.press(String(((i + 1) % count) + 1))
+    assert.equal(await p.textContent('#stage-name'), names[i])
+    assert.equal(await p.textContent('#start-label'), i ? 'Continue' : 'Play')
+    assert.equal(await p.evaluate(() => s[5]), i)
+    await snap(i)
+    await p.dispatchEvent('#start', 'click')
+    assert.deepEqual(await state(), ['intro', i, 250 * i])
+    await p.evaluate(() => {
+      for (let j = 0; j < 9; j++) loop(last + 100)
+    })
+    assert.equal(await p.evaluate(() => s[0]), 0)
+    await snap('intro-' + i)
+    if (i === 0)
+      await p.evaluate(() => {
+        for (let j = 0; j < 6; j++) loop(last + 100)
+      })
+    if (i === 1) await p.tap('#skip')
+    if (i === 2) await p.keyboard.press('Enter')
+    if (i === 3) await p.tap('#board')
+    assert.deepEqual(await state(), ['running', i, 250 * i])
+    assert.equal(await p.evaluate(() => s[0]), 0)
+    if (i === 1) {
+      assert(
+        await p.evaluate(() => {
+          start()
+          s[TILE + 49] = 0
+          s[FUSE + 48] = 133
+          s[REACH + 48] = 2
+          s[OWNER + 48] = CPU
+          for (let j = 0; j < 20; j++) advance()
+          return s[FUSE + 49] === 113 && rolling(49).every(Number.isFinite)
+        }),
+      )
+      await p.evaluate(() => reset())
+    }
+    if (i === 2) {
+      await p.evaluate(() => {
+        start()
+        s[TILE + 49] = 0
+        s[DROP + 49] = 0
+        s[ZONE + 49] = 24
+        scenery()
+      })
+      await snap('clot')
+      assert(
+        await p.evaluate(() => {
+          for (let j = 0; j < 24; j++) advance()
+          return s[TILE + 49] === 2
+        }),
+      )
+      await p.evaluate(() => reset())
+    }
+    if (i === 3) {
+      await p.evaluate(() => {
+        start()
+        s[YOU] = s[YOU + 1] = 81
+        s[CPU] = s[CPU + 1] = 83
+        s[CPU + 7] = 999
+        s[0] = 359
+        advance()
+      })
+      await snap('warning')
+      assert(
+        await p.evaluate(() => {
+          s[0] = 599
+          advance()
+          return s[SQUEEZE] === -120 && $('status').textContent.includes('Reopens')
+        }),
+      )
+      await snap('closed')
+      assert(
+        await p.evaluate(() => {
+          s[0] = 719
+          advance()
+          return s[SQUEEZE] === 0 && !$('status').textContent.includes('Reopens')
+        }),
+      )
+      await p.evaluate(() => reset())
+    }
+    const bank = i * 250
+    // Score some points in a draw. None can be collected twice on retry.
+    assert.deepEqual(await finish(true), ['over', 3, i, bank + 250, i, bank])
+    assert.equal(await p.textContent('#go'), 'Retry ' + names[i])
+    await p.dispatchEvent('#go', 'click')
+    assert.deepEqual(await state(), ['running', i, bank])
+    const text = await p.evaluate(() => {
+      plant()
+      for (let j = 0; j < 180 && mode === 'running'; j++) advance()
+      finishHold()
+      return btoa(encodeMatch(rules, saved))
+    })
+    assert.deepEqual(await state(), ['over', i, bank])
+    assert.equal(await p.textContent('#go'), 'Retry ' + names[i])
+    await panelFits()
+    await p.goto(url + '&test=' + i + '#watch=' + text)
+    assert.equal(await p.textContent('#start-label'), 'Watch replay')
+    await p.dispatchEvent('#start', 'click')
+    const result = await p.evaluate(() => {
+      for (let j = 0; j < 180 && mode === 'running'; j++) advance()
+      finishHold()
+      return [mode, s[2], s[5], s[1], checkpoint.arena, checkpoint.score]
+    })
+    assert.deepEqual(result, ['over', 2, i, bank, i, bank])
+    await p.dispatchEvent('#go', 'click')
+    assert.deepEqual(await state(), ['intro', i, bank])
+    await p.dispatchEvent('#skip', 'click')
+    assert.deepEqual(await state(), ['running', i, bank])
+
+    const next = (i + 1) % count
+    assert.deepEqual(await finish(), ['over', 1, i, bank + 250, next, next * 250])
+    await panelFits()
+    await snap('cleared-' + i)
+    assert.deepEqual(await stored(), { arena: next, score: next * 250 })
+    assert.equal(await p.textContent('#go'), next ? 'Next arena' : 'Play again')
+    assert((await p.textContent('#message')).includes(next ? names[next] : 'Run complete'))
+    await p.dispatchEvent('#go', 'click')
+    assert.deepEqual(await state(), ['intro', next, next * 250])
+    await p.goto(url)
+    assert.deepEqual(await state(), ['ready', next, next * 250])
+  }
+  await p.goto(url + '&arena=clot')
+  assert.equal(await p.textContent('#start-label'), 'Play')
+  assert.deepEqual(await finish(), ['over', 1, 2, 250, 3, 250])
+  await p.dispatchEvent('#go', 'click')
+  assert.deepEqual(await finish(), ['over', 1, 3, 500, 0, 0])
+  assert.match(await p.textContent('#message'), /Final arena cleared/)
+  assert.deepEqual(await stored(), { arena: 0, score: 0 })
+  // Existing arena-only saves and three-round recordings still load.
+  await p.evaluate(() => {
+    localStorage.bloodmanArena = '2'
+  })
+  await p.goto(url)
+  assert.deepEqual(await state(), ['ready', 2, 0])
+  const legacy = {
+    version: 1,
+    rules: 'f2c716e5869f7293',
+    rounds: [1, 2, 3].map((seed) => ({
+      seed,
+      arena: 0,
+      ticks: 133,
+      result: 2,
+      inputs: [
+        [0, 8],
+        [1, 0],
+      ],
+      score: 0,
+    })),
+  }
+  await p.goto(url + '&old=1#watch=' + Buffer.from(JSON.stringify(legacy)).toString('base64'))
+  assert.equal(await p.textContent('#start-label'), 'Watch replay')
+  await p.dispatchEvent('#start', 'click')
+  for (const expected of ['round', 'round', 'over']) {
+    assert.equal(
+      await p.evaluate(() => {
+        if (mode === 'round') primary()
+        for (let j = 0; j < 133; j++) advance()
+        finishHold()
+        return mode
+      }),
+      expected,
+    )
+  }
+  await p.dispatchEvent('#go', 'click')
+  assert.deepEqual(await state(), ['intro', 2, 0])
+  await p.keyboard.press('ArrowRight')
+  assert.deepEqual(await state(), ['running', 2, 0])
+  assert.equal(
+    await p.evaluate(() => {
+      advance()
+      return s[YOU]
+    }),
+    17,
+  )
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.reload()
+  await p.dispatchEvent('#start', 'click')
+  assert.deepEqual(await state(), ['running', 0, 0])
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await p.evaluate(() => {
+    localStorage.bloodmanArena = 'bogus'
+  })
+  await p.goto(url)
+  assert.deepEqual(await state(), ['ready', 0, 0])
+  await p.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw Error('Storage disabled')
+      },
+    })
+  })
+  await p.reload()
+  assert.deepEqual(await finish(), ['over', 1, 0, 250, 1, 250])
+  // Render the live mixer offline. The rival answers on the right, the
+  // heartbeat advances under pressure and the final phrase resolves.
+  await p.goto(url + '&audio')
+  const mix = await p.evaluate(async () => {
+    setup(new OfflineAudioContext(2, 48000 * 7, 48000))
+    const motifs = []
+    const emit = play
+    play = (...args) => {
+      if (args[0] === GLASS && args[1] === 0.46) motifs.at(-1).push(args[2])
+      return emit(...args)
+    }
+    for (let i = 0; i < 4; i++) {
+      mixOffset = i * 0.7
+      s[5] = i
+      tuneArena()
+      motifs.push([])
+      entrance(1)
+    }
+    mixOffset = 2.8
+    s[5] = 0
+    tuneArena()
+    s[0] = 42
+    heartbeat()
+    s[0] = 72
+    heartbeat()
+    const calm = heartbeatAt
+    mixOffset = 3.3
+    poses[0].danger = 1
+    heartbeat()
+    const urgent = heartbeatAt
+    mixOffset = 3.6
+    s[LINK + 82] = 3
+    impact(82, 0, 0)
+    mixOffset = 4
+    s[5] = 3
+    tuneArena()
+    outcome(1)
+    const result = await audio.startRendering()
+    const energy = (channel, from, to) =>
+      result
+        .getChannelData(channel)
+        .subarray(from * 48000, to * 48000)
+        .reduce((sum, x) => sum + x * x, 0)
+    return {
+      calls: new Set(motifs.map((x) => x.join(','))).size,
+      calm,
+      urgent,
+      right: energy(1, 0, 2.7),
+      left: energy(0, 0, 2.7),
+      final: energy(0, 5.6, 6.1),
+      finite: [0, 1].every((c) => result.getChannelData(c).every(Number.isFinite)),
+    }
+  })
+  assert.equal(mix.calls, 4)
+  assert.deepEqual([mix.calm, mix.urgent], [42, 72])
+  assert(mix.finite && mix.right > mix.left && mix.left > 0 && mix.final > 1, JSON.stringify(mix))
+  assert.deepEqual(errors, [])
+  console.log(count, 'one-win arenas, scores, retries, saved progression and shared replays passed')
+} finally {
+  await browser.close()
+}

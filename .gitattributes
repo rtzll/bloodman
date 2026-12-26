@@ -1,0 +1,3 @@
+*.blood linguist-language=Blood
+index.html linguist-generated=true
+*.wasm binary

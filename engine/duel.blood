@@ -1,0 +1,309 @@
+namespace bloodman
+
+pub fn root() {}
+
+// A 13 × 9 floor with a sentinel wall on all four sides. The browser reads
+// this flat snapshot directly. Ticks are 1/60 s, including in the AI search.
+// Zero is live play. Earlier recordings opt into the rules they were made with.
+priv const RECORDING: u64 = 38
+priv const SIZE: u64 = 165
+priv const TICK: u64 = 0
+priv const SCORE: u64 = 1
+priv const RESULT: u64 = 2
+priv const SEED: u64 = 3
+priv const PULSE: u64 = 4
+priv const INTERVAL: i32 = 300
+priv const YOU: u64 = 8
+priv const CPU: u64 = 20
+// Each actor holds cell, previous cell, travel remaining, life, kick,
+// facing, charged shots, drop cooldown, last plant, capacity and last kick.
+priv const TILE: u64 = 40
+priv const FUSE: u64 = 210
+priv const OWNER: u64 = 380
+priv const REACH: u64 = 550
+priv const FIRE: u64 = 720
+priv const SOURCE: u64 = 890
+priv const DROP: u64 = 1060
+priv const DIR: u64 = 1230
+priv const TRAVEL: u64 = 1400
+priv const EDGE: u64 = 1570
+priv const LINK: u64 = 1740
+priv const DELAY: i32 = 6
+priv const POWER: i32 = 1
+priv const EXTRA: i32 = 2
+priv const KICK: i32 = 3
+priv const GLIDE: i32 = 4
+priv const VOLLEY: u64 = 33
+priv const FAST: i32 = 8
+priv const WICK: i32 = 133
+priv const FLAME: i32 = 24
+
+priv fn step(p: u64, d: i32) -> u64 {
+    if d == 1 { p-15 } else if d == 2 { p+1 } else if d == 3 { p+15 } else { p-1 }
+}
+
+priv fn speed(a: u64) -> i32 { if a == YOU { 9 } else { 14 } }
+
+priv fn foot(s: [i32], a: u64) -> u64 {
+    (if s[a+2]*2 > speed(a) { s[a+1] } else { s[a] }).to_u64()
+}
+
+priv fn open(s: [i32], p: u64) -> bool { s[TILE+p]==0 && s[FUSE+p]==0 }
+
+@export("duel_reset")
+pub fn reset(mut s: [i32], seed: i32) {
+    for word in mut s { word = 0 }
+    s[SEED] = seed & 65535
+    deck(mut s)
+    perimeter(mut s)
+    prizes(mut s)
+    for a in [YOU, CPU] {
+        s[a+3] = 1
+        s[a+9] = 2
+    }
+    s[YOU] = 16
+    s[YOU+1] = 16
+    s[YOU+5] = 2
+    s[CPU] = 148
+    s[CPU+1] = 148
+    s[CPU+5] = 4
+    s[CPU+7] = 55
+}
+
+// Move one cell now and interpolate from the previous one over GLIDE
+// ticks. A kick never resets the fuse or transfers the planting slot.
+priv fn roll(mut s: [i32], p: u64, d: i32) -> bool {
+    let q = step(p,d)
+    if !open(s,q) || margin(s,q)<=0 { return false }
+    for a in [YOU, CPU] {
+        if q==foot(s,a) || q==s[a].to_u64() { return false }
+    }
+    s[FUSE+q] = if s[FIRE+q]>0 { 1 } else { s[FUSE+p] }
+    s[OWNER+q] = s[OWNER+p]
+    s[REACH+q] = s[REACH+p]
+    s[KICKER+q] = s[KICKER+p]
+    s[KICKER+p] = 0
+    s[LINK+q] = s[LINK+p]
+    s[LINK+p] = 0
+    s[DIR+q] = d
+    s[TRAVEL+q] = GLIDE
+    s[FUSE+p] = 0
+    s[REACH+p] = 0
+    s[DIR+p] = 0
+    true
+}
+
+// The drop has just reached the next tile center. Meet it head-on
+// here, before a blocked slide turns into an ordinary stationary kick.
+// Directions 1..4 are kicks, 5..8 currents and 9..12 fast returns.
+priv fn rebound(mut s: [i32], p: u64, d: i32) -> bool {
+    if !roll(mut s,p,d) { return false }
+    let q = step(p,d)
+    s[DIR+q] = FAST+d
+    s[TRAVEL+q] = GLIDE/2
+    true
+}
+
+priv fn volley(mut s: [i32], p: u64, d: i32, input: i32) -> bool {
+    if s[RECORDING]!=0 || s[LINK+p]>1 || s[FUSE+p]<=2 { return false }
+    let q = step(p,d)
+    let back = if d<=2 { d+2 } else { d-2 }
+    for a in [YOU, CPU] {
+        let signal = if a==YOU { VOLLEY } else { VOLLEY+1 }
+        if s[a+4]==0 || s[a].to_u64()!=q || foot(s,a)!=q || s[signal]!=0 { continue }
+        if a==YOU {
+            if input!=back { continue }
+        } else {
+            // Rookie lets it stop. Trickster will risk a late return.
+            if style(s)==0 || s[FUSE+p]<(if style(s)==VEIN { 14 } else { 35 }) { continue }
+            if s[a+2]!=0 && s[a+5]!=back { continue }
+        }
+        if !rebound(mut s,p,back) { return false }
+        s[KICKER+step(p,back)] = a.to_i32()
+        s[a+5] = back
+        s[a+10] = p.to_i32()
+        s[signal] = p.to_i32()
+        return true
+    }
+    false
+}
+
+priv fn slide(mut s: [i32], input: i32) {
+    // Separate countdown and motion passes so both directions travel
+    // at exactly the same rate regardless of board iteration order.
+    for p: u64 in 0..SIZE {
+        if s[TRAVEL+p]>0 { s[TRAVEL+p] -= 1 }
+    }
+    for p: u64 in 0..SIZE {
+        let motion = s[DIR+p]
+        if motion==0 || s[TRAVEL+p]!=0 { continue }
+        let d = 1+(motion-1)%4
+        if volley(mut s,p,d,input) { continue }
+        if motion>FAST {
+            if !rebound(mut s,p,d) { s[DIR+p] = 0 }
+        } else if motion>4 || !roll(mut s,p,d) { s[DIR+p] = 0 }
+    }
+}
+
+// Resolve overlapping inputs only at a tile boundary. A blocked turn
+// can continue the held heading, but must never kick a drop by accident.
+@export("duel_steer")
+pub fn steer(s: [i32], wanted: i32, forward: i32) -> i32 {
+    if wanted<1 || wanted>4 || forward<1 || forward>4 { return wanted }
+    if s[YOU+2]>1 || forward!=s[YOU+5] || wanted%2==forward%2 { return wanted }
+    let p = s[YOU].to_u64()
+    if s[TILE+step(p,wanted)]==0 { return wanted }
+    let q = step(p,forward)
+    if open(s,q) && s[FIRE+q]==0 && margin(s,q)>5 { forward } else { wanted }
+}
+
+priv fn walk(mut s: [i32], a: u64, d: i32) {
+    if d<1 || d>4 || s[a+2]>0 { return }
+    let dest = step(s[a].to_u64(),d)
+    s[a+5] = d
+    if !open(s,dest) {
+        if s[a+4]==0 || s[FUSE+dest]==0 || s[DIR+dest]!=0 || s[LINK+dest]>1 { return }
+        if !roll(mut s,dest,d) { return }
+        s[KICKER+step(dest,d)] = a.to_i32()
+        s[a+10] = dest.to_i32()
+    }
+    s[a+1] = s[a]
+    s[a] = dest.to_i32()
+    s[a+2] = speed(a)
+}
+
+priv fn range(s: [i32], a: u64) -> i32 { if s[a+6] > 0 { 4 } else { 2 } }
+
+priv fn available(s: [i32], a: u64) -> bool {
+    let active = 0i32
+    for j: u64 in 0..SIZE {
+        if s[FUSE+j]>0 && s[OWNER+j]==a.to_i32() { active += 1 }
+    }
+    active<s[a+9]
+}
+
+priv fn plant(mut s: [i32], a: u64) {
+    let p = foot(s,a)
+    if s[a+7]>0 || !open(s,p) || s[FIRE+p]>0 || !available(s,a) { return }
+    s[FUSE+p] = WICK
+    s[KICKER+p] = 0
+    s[LINK+p] = 1
+    s[OWNER+p] = a.to_i32()
+    s[REACH+p] = range(s,a)
+    s[a+7] = if a==YOU { 11 } else { rival_delay(s) }
+    s[a+8] = p.to_i32()
+    s[a+6] = 0
+}
+
+// A hit brings the fuse forward by at most its remaining time. Lock a
+// triggered drop in place so the sound, AI forecast and blast agree.
+priv fn light(mut s: [i32], p: u64, owner: i32, depth: i32, origin: i32) {
+    if s[FUSE+p]>1 && s[LINK+p]<=1 {
+        if s[FUSE+p]>DELAY+1 { s[FUSE+p] = DELAY+1 }
+        s[ORIGIN+p] = origin
+        s[LINK+p] = depth+1
+        s[DIR+p] = 0
+        s[TRAVEL+p] = 0
+    }
+    if s[FIRE+p] != FLAME {
+        s[SOURCE+p] = owner
+        s[FIRE+p] = FLAME
+    }
+}
+
+priv fn detonate(mut s: [i32], p: u64) {
+    s[FUSE+p] = 0
+    s[DIR+p] = 0
+    s[TRAVEL+p] = 0
+    let owner = credit(s,p)
+    let depth = if s[LINK+p]>0 { s[LINK+p] } else { 1 }
+    let origin = if depth>1 { s[ORIGIN+p] } else { owner }
+    if depth==3 && mine(origin) && bonus(mut s,TRIPLE) {
+        s[CHAIN_CELL] = p.to_i32()
+    }
+    light(mut s,p,owner,depth,origin)
+    for d: i32 in 1..5 {
+        let q = p
+        for _ in 0..s[REACH+p] {
+            q = step(q,d)
+            if s[TILE+q]==1 { break }
+            light(mut s,q,owner,depth,origin)
+            if s[TILE+q]==2 { break }
+        }
+    }
+}
+
+priv fn burn(mut s: [i32]) {
+    let lit = false
+    for p: u64 in 0..SIZE {
+        // Keep spent reach for just the detonation frame (sound and ink).
+        if s[FUSE+p]==0 {
+            s[REACH+p] = 0
+            s[LINK+p] = 0
+        }
+        if s[FIRE+p]>0 { s[FIRE+p] -= 1 }
+        if s[FUSE+p]>1 { s[FUSE+p] -= 1 }
+        if s[FUSE+p]==1 { lit = true }
+    }
+    if !lit { return }
+    // Boxes stay solid throughout all simultaneous blasts.
+    for p: u64 in 0..SIZE {
+        if s[FUSE+p]==1 { detonate(mut s,p) }
+    }
+    for p: u64 in 0..SIZE {
+        if s[TILE+p]!=2 || s[FIRE+p]!=FLAME { continue }
+        s[TILE+p] = 0
+        if mine(s[SOURCE+p]) && (s[ARENA]!=CLOT || s[ZONE+p]==0) { s[SCORE] += 10 }
+        if s[ARENA]==CLOT { s[ZONE+p] = growth_ticks(s) }
+    }
+}
+
+priv fn touch(mut s: [i32], a: u64) {
+    let p = foot(s,a)
+    if s[FIRE+p]>0 || margin(s,p)<=0 {
+        s[a+3] = 0
+        if a==CPU && s[FIRE+p]>0 && mine(s[SOURCE+p]) {
+            s[SCORE] += 250
+            if s[SOURCE+p]==BACK { let _ = bonus(mut s,RETURN) }
+        }
+        return
+    }
+    let item = s[DROP+p]
+    if item==0 { return }
+    s[DROP+p] = 0
+    if item==KICK && s[a+4]==0 { s[a+4] = 1 }
+    else if item==EXTRA && s[a+9]==2 { s[a+9] = 3 }
+    else { s[a+6] = 1 }
+    if a==YOU { s[SCORE] += 25 }
+}
+
+@export("duel_step")
+pub fn advance(mut s: [i32], direction: i32, bomb: i32) {
+    if s[RESULT]!=0 { return }
+    let before = foot(s,YOU)
+    s[TICK] += 1
+    for a in [YOU, CPU] {
+        if s[a+2]>0 { s[a+2] -= 1 }
+        s[a+10] = 0
+        if s[a+7]>0 { s[a+7] -= 1 }
+    }
+    s[VOLLEY] = 0
+    s[VOLLEY+1] = 0
+    slide(mut s,direction)
+    if s[ARENA]==VEIN { current(mut s) }
+    if s[ARENA]==CLOT { regrow(mut s) }
+    burn(mut s)
+    pulse(mut s)
+    if s[ARENA]==SYSTOLE { beat(mut s) }
+    touch(mut s,YOU)
+    touch(mut s,CPU)
+    close_call(mut s,before)
+    if s[YOU+3]==0 || s[CPU+3]==0 {
+        s[RESULT] = if s[YOU+3]>0 { 1 } else if s[CPU+3]>0 { 2 } else { 3 }
+        settle(mut s)
+        return
+    }
+    if bomb!=0 { plant(mut s,YOU) }
+    if s[VOLLEY]==0 { walk(mut s,YOU,direction) }
+    if s[VOLLEY+1]==0 && s[CPU+2]==0 && s[TICK]>=36 && s[TICK]%3==0 { think(mut s) }
+}
