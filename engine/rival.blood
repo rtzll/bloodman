@@ -54,11 +54,13 @@ priv fn personality(s: [i32]) -> Personality {
 }
 
 priv fn rival_delay(s: [i32]) -> i32 {
-    let extra = s[CPU + CAPACITY]==3
-    if personality(s) is .Rookie { return if extra { 73 } else { 105 } }
-    // The Executioner can follow its opening move on the very next tile.
-    if personality(s) is .Executioner { return 15 }
-    if extra { 55 } else { 86 }
+    let extra = s[CPU + CAPACITY] == 3
+    match personality(s) {
+        .Rookie => if extra { 73 } else { 105 },
+        .Classic | .Trickster | .Hunter => if extra { 55 } else { 86 },
+        // The Executioner can follow its opening move on the very next tile.
+        .Executioner => 15,
+    }
 }
 
 // Only extrapolate a committed step. A reversal can fool the Hunter.
@@ -105,13 +107,14 @@ priv fn downstream(s: [i32], p: u64, prey: u64) -> bool {
 }
 
 priv fn ambush(s: [i32], p: u64, prey: u64) -> bool {
-    let kind = personality(s)
-    if kind is .Trickster { return downstream(s,p,prey) }
-    if kind is .Hunter | .Executioner {
-        let exit = ahead(s)
-        return exit != prey && target(s, p, exit) is .Player
+    match personality(s) {
+        .Classic | .Rookie => false,
+        .Trickster => downstream(s, p, prey),
+        .Hunter | .Executioner => {
+            let exit = ahead(s)
+            exit != prey && target(s, p, exit) is .Player
+        },
     }
-    false
 }
 
 // Breadth first search of reachable cells. Never cross a flame, but allow a
@@ -221,13 +224,16 @@ priv fn think(mut s: [i32]) {
     // The rival watches its own fuse from the start. Give a human opponent
     // a chance to set a trap. The rival notices hostile drops on a late
     // pulse of the wick and has to commit to each step it takes.
+    let reaction: i32 = match kind {
+        .Classic => 0,
+        .Rookie => -9,
+        .Trickster => 4,
+        .Hunter => 8,
+        .Executioner => 23,
+    }
     for q: u64 in 0..SIZE {
-        if s[FUSE+q]==0 || s[OWNER+q]!=YOU.to_i32() { continue }
-        let notice = 16+(s[SEED]+q.to_i32()*19)%24
-        if kind is .Rookie { notice -= 9 }
-        if kind is .Trickster { notice += 4 }
-        if kind is .Hunter { notice += 8 }
-        if kind is .Executioner { notice += 23 }
+        if s[FUSE + q] == 0 || s[OWNER + q] != YOU.to_i32() { continue }
+        let notice = 16 + (s[SEED] + q.to_i32() * 19) % 24 + reaction
         let t = s[FUSE+q]
         if t>notice {
             for j: u64 in 0..SIZE {

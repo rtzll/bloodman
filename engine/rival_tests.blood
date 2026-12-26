@@ -58,10 +58,16 @@ test "Executioner links a second shot and turns out of its path" {
     assert personality(s) is .Classic && rival_delay(s) == 86
 }
 
-test "Rookie leaves a longer opening between plants" {
+test "each arena keeps its planting delay with and without extra capacity" {
     let s = fixture()
-    start_arena(mut s,1,0,0)
-    assert rival_delay(s)>WICK/2
-    s[RECORDING] = 1
-    assert rival_delay(s)==86
+    let standard = [105i32, 86, 86, 15]
+    let extra = [73i32, 55, 55, 15]
+    for arena in 0..standard.len() {
+        start_arena(mut s, 1, arena.to_i32(), 0)
+        assert rival_delay(s) == standard[arena]
+        s[CPU + CAPACITY] = 3
+        assert rival_delay(s) == extra[arena]
+        s[RECORDING] = 1
+        assert rival_delay(s) == 55
+    }
 }

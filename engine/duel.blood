@@ -128,8 +128,12 @@ priv fn volley(mut s: [i32], p: u64, d: i32, input: i32, white: i32) -> bool {
             if held!=back { continue }
         } else {
             // Rookie lets it stop. Trickster will risk a late return.
-            let kind = personality(s)
-            if kind is .Rookie || s[FUSE+p] < (if kind is .Trickster { 14 } else { 35 }) { continue }
+            let minimum_fuse: i32 = match personality(s) {
+                .Rookie => continue,
+                .Trickster => 14,
+                .Classic | .Hunter | .Executioner => 35,
+            }
+            if s[FUSE + p] < minimum_fuse { continue }
             if s[a + MOVE_TICKS]!=0 && s[a + FACING]!=back { continue }
         }
         if !rebound(mut s,p,back) { return false }
