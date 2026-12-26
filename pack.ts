@@ -1,33 +1,63 @@
 import { readFileSync as file, writeFileSync } from 'node:fs'
-import { transformSync } from 'esbuild'
+import { buildSync, transformSync } from 'esbuild'
 import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
-const moduleCode = (path: string) => transformSync(read(path), { loader: 'ts' }).code.replace(/^export /gm, '')
-const page = read('web/page.html')
-  .replace('@ICON@', data('web/favicon.svg'))
-  .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))
-  .replace('@CSS@', () => read('web/style.css'))
-  .replace('@LICENSES@', () =>
-    [
-      'LICENSE',
-      'assets/OpenMono-OFL.txt',
-      'assets/Rose-LICENSE.txt',
-      'assets/Blood-sounds-LICENSE.txt',
-      'THIRD_PARTY_NOTICES.txt',
-    ]
-      .map(read)
-      .join('\n'),
-  )
-  .replace('@CODE@', () =>
-    [
-      'const rules="' + build + '";',
-      moduleCode('web/replay.ts'),
-      moduleCode('web/steering.ts'),
-      'const binary="' + data('web/duel.wasm') + '";',
-      'const foley="' + data('assets/foley.pcm') + '";',
-      ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map((name) => moduleCode('web/' + name + '.ts')),
-    ].join('\n'),
-  )
-writeFileSync('index.html', page)
+// Bundle imported libraries once. The rest of the page stays a classic
+// script so the offline file and the capture tools share the same globals.
+export function script(name: string) {
+  return transformSync(read('web/' + name + '.ts'), { loader: 'ts' }).code
+}
+
+function libraries(online: boolean) {
+  const sources = ['replay', 'steering']
+  if (online) sources.push('pair')
+  const result = buildSync({
+    stdin: {
+      contents: sources.map((name) => "export * from './web/" + name + ".ts'").join('\n'),
+      resolveDir: process.cwd(),
+    },
+    format: 'iife',
+    globalName: 'Bloodman',
+    target: 'es2022',
+    bundle: true,
+    minify: true,
+    write: false,
+  })
+  return result.outputFiles[0].text
+}
+
+export function gamePage(online = false) {
+  return read('web/page.html')
+    .replace('@ICON@', data('web/favicon.svg'))
+    .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))
+    .replace('@CSS@', () => read('web/style.css'))
+    .replace('@LICENSES@', () =>
+      [
+        'LICENSE',
+        'node_modules/effect/LICENSE',
+        'assets/OpenMono-OFL.txt',
+        'assets/Rose-LICENSE.txt',
+        'assets/Blood-sounds-LICENSE.txt',
+        'THIRD_PARTY_NOTICES.txt',
+      ]
+        .map(read)
+        .join('\n'),
+    )
+    .replace('@CODE@', () =>
+      [
+        'const rules="' + build + '";',
+        libraries(online),
+        'const {stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
+        online ? 'const {DuelSeries,PairTimeline,startWait} = Bloodman;' : '',
+        'const binary="' + data('web/duel.wasm') + '";',
+        'const foley="' + data('assets/foley.pcm') + '";',
+        ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(
+          script,
+        ),
+      ].join('\n'),
+    )
+}
+
+if (import.meta.main) writeFileSync('index.html', gamePage())

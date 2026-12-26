@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
-    "test": "node test.ts && node steering-test.ts",
+    "test": "node test.ts && node steering-test.ts && node replay-test.ts",
     "test:browser": "node browser.ts && node arenas.ts",
     "check:relay": "tsc && vitest run",
     "build:online": "node pack.ts && node relay/site.ts",
@@ -28,5 +28,8 @@
     "qrcode-generator": "2.0.4",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "effect": "4.2.2"
   }
 }

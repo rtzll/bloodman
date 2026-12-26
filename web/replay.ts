@@ -1,3 +1,6 @@
+import * as S from 'effect/Schema'
+import * as Result from 'effect/Result'
+
 // Inputs are the commands received by Blood on each simulation tick.
 // Only transitions are recorded. Pauses, rendering and audio are outside the clock.
 export const stateWords = 2420
@@ -46,60 +49,66 @@ export const previousRules = new Map([
 export function encodeMatch(rules: string, rounds: Round[]) {
   return JSON.stringify({ version: 1, rules: rounds[0].originalRules ?? rules, rounds })
 }
+const bounded = (minimum: number, maximum: number) => S.Int.check(S.isBetween({ minimum, maximum }))
+const score = bounded(0, 999999)
+const track = S.String.check(S.isBetweenLength(1, maxTicks), S.isPattern(/^[0-48-9abc]+$/))
+const command = S.Literals([0, 1, 2, 3, 4, 8, 9, 10, 11, 12])
+const input = S.Tuple([bounded(0, maxTicks - 1), command])
+const tape = S.Struct({
+  seed: bounded(0, 65535),
+  arena: bounded(0, 3),
+  startScore: S.optionalKey(score),
+  inputs: S.Array(input).check(S.isMaxLength(maxTicks)),
+  ticks: bounded(1, maxTicks),
+  result: bounded(1, 3),
+  score,
+  pair: S.optionalKey(S.Tuple([track, track])),
+})
+const readMatch = S.decodeUnknownResult(
+  S.fromJsonString(
+    S.Struct({
+      version: S.Literal(1),
+      rules: S.String,
+      rounds: S.Array(tape).check(S.isBetweenLength(1, 64)),
+    }),
+  ),
+)
+
 export function decodeMatch(text: unknown, rules: string): Round[] | null {
-  const inRange = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi
-  if (typeof text !== 'string' || text.length > 1000000) return null
-  try {
-    const m = JSON.parse(text)
-    // The last first-to-three build used identical duel physics. Recover the
-    // opening score of each recorded round from the previous result.
-    const legacy = m.rules === 'f2c716e5869f7293'
+  if (typeof text !== 'string' || text.length > 1_000_000) return null
+  const decoded = readMatch(text)
+  if (Result.isFailure(decoded)) return null
+  const match = decoded.success
+  if (match.rules !== rules && !previousRules.has(match.rules)) return null
+
+  // The last first-to-three build stored the opening score in the previous round.
+  const legacy = match.rules === 'f2c716e5869f7293'
+  const rounds: Round[] = []
+  for (const r of match.rounds) {
+    const startScore = legacy ? rounds.at(-1)?.score ?? 0 : r.startScore
+    if (startScore === undefined || startScore > r.score || r.arena !== match.rounds[0].arena) return null
     if (
-      m.version !== 1 ||
-      (!previousRules.has(m.rules) && m.rules !== rules) ||
-      !Array.isArray(m.rounds) ||
-      !inRange(m.rounds.length, 1, 64)
+      r.pair &&
+      (match.rounds.length !== 1 ||
+        r.inputs.length ||
+        r.score ||
+        startScore ||
+        r.pair.some((keys) => keys.length !== r.ticks))
     )
       return null
-    let previousScore = 0
-    for (const r of m.rounds) {
-      Object.defineProperty(r, 'originalRules', { value: m.rules, enumerable: false })
-      if (legacy) r.startScore = previousScore
-      if (
-        !inRange(r.seed, 0, 65535) ||
-        !inRange(r.arena, 0, 3) ||
-        r.arena !== m.rounds[0].arena ||
-        !inRange(r.ticks, 1, maxTicks) ||
-        !inRange(r.result, 1, 3) ||
-        !inRange(r.startScore, 0, 999999) ||
-        !inRange(r.score, r.startScore, 999999)
-      )
-        return null
-      previousScore = r.score
-      if (!Array.isArray(r.inputs) || r.inputs.length > r.ticks) return null
-      if (
-        'pair' in r &&
-        (m.rounds.length !== 1 ||
-          r.inputs.length ||
-          r.score ||
-          r.startScore ||
-          !Array.isArray(r.pair) ||
-          r.pair.length !== 2 ||
-          !r.pair.every(
-            (track: unknown) => typeof track === 'string' && track.length === r.ticks && /^[0-48-9abc]+$/.test(track),
-          ))
-      )
-        return null
-      let last = -1
-      for (const pair of r.inputs) {
-        if (!Array.isArray(pair) || pair.length !== 2) return null
-        const [tick, cmd] = pair
-        if (!inRange(tick, last + 1, r.ticks - 1) || !inRange(cmd, 0, 12) || (cmd & 7) > 4) return null
-        last = tick
-      }
+    let last = -1
+    for (const [tick] of r.inputs) {
+      if (tick <= last || tick >= r.ticks) return null
+      last = tick
     }
-    return m.rounds
-  } catch {
-    return null
+    const round: Round = {
+      ...r,
+      startScore,
+      inputs: r.inputs.map(([tick, cmd]) => [tick, cmd]),
+      pair: r.pair?.slice(),
+    }
+    Object.defineProperty(round, 'originalRules', { value: match.rules, enumerable: false })
+    rounds.push(round)
   }
+  return rounds
 }

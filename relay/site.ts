@@ -1,7 +1,7 @@
 // The downloadable index stays standalone. Only this build has online controls,
 // a QR encoder or networking code. No dev server or source tree in the upload.
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { transformSync } from 'esbuild'
+import { gamePage, script } from '../pack.ts'
 import project from '../cloudflare.config.ts'
 const read = (path: string) => readFileSync(path, 'utf8')
 // Invitations and replays all share one card. Never put a room or replay in a preview.
@@ -27,11 +27,10 @@ const meta = `<meta name="description" content="${description}">
 const online = [
   '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/',
   read('node_modules/qrcode-generator/dist/qrcode.js'),
-  transformSync(read('web/pair.ts'), { loader: 'ts' }).code.replace(/^export /gm, ''),
-  transformSync(read('web/truce.ts'), { loader: 'ts' }).code,
-  transformSync(read('web/friend.ts'), { loader: 'ts' }).code,
+  script('truce'),
+  script('friend'),
 ].join('\n')
-const page = read('index.html')
+const page = gamePage(true)
   .replace(/<meta name="description"[^>]*>/, () => meta)
   .replace('</style>', () => read('web/friend.css') + '</style>')
   .replace('</main>', () => '</main>' + read('web/friend.html'))
