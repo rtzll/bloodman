@@ -1,5 +1,6 @@
 // Take one short sample from the offline build. Clock the real engine at
 // 60 Hz and the screen at 30 Hz, with the same event cues on an offline mix.
+import { silenceSpeakers } from './silent-page.ts'
 import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
@@ -7,6 +8,7 @@ await mkdir('target/demo', { recursive: true })
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 784 }, deviceScaleFactor: 1 })
+  await silenceSpeakers(page)
   await page.addInitScript(() => {
     window.requestAnimationFrame = () => 0
   })

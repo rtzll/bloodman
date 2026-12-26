@@ -1,3 +1,4 @@
+import { silenceSpeakers } from '../silent-page.ts'
 import { chromium, webkit, type Page } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -25,6 +26,7 @@ async function wait(page: Page, state: string) {
 }
 try {
   for (const p of both) {
+    await silenceSpeakers(p)
     p.setDefaultTimeout(10000)
     p.on('pageerror', (e) => {
       errors.push(e.message)

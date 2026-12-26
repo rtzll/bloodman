@@ -1,3 +1,4 @@
+import { silenceSpeakers } from './silent-page.ts'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -5,6 +6,7 @@ await mkdir('target', { recursive: true })
 const browser = await chromium.launch()
 try {
   const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  await silenceSpeakers(p)
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(String(e)))
   await p.addInitScript(() => {

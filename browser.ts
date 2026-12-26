@@ -1,3 +1,4 @@
+import { silenceSpeakers } from './silent-page.ts'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -12,6 +13,7 @@ for (const [browser, width, height, touch] of [
   const b = await browser.launch()
   try {
     const p = await b.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch })
+    await silenceSpeakers(p)
     const errors: string[] = []
     p.on('pageerror', (e) => errors.push(String(e)))
     p.on('request', (req) => {
@@ -72,6 +74,8 @@ for (const [browser, width, height, touch] of [
       assert.equal(await p.evaluate(() => mode), 'intro')
     }
     await step(2, 'd', 17)
+    assert(await p.evaluate(() => audio.destination instanceof GainNode && audio.destination.gain.value === 0),
+      'the test mixer must never play through speakers')
     if (touch) await p.tap('#plant')
     else await p.keyboard.press('Space')
     await step(4, 'ArrowLeft', 16)
