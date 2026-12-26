@@ -414,8 +414,9 @@ function loop(now: number) {
       acc -= 1 / 60
       clock += 1 / 60
       advance()
+      // Between ticks only an explicit change, such as a peer correction, needs a paint.
+      dirty = true
     }
-    dirty = true
   } else if (mode === 'intro') {
     clock += dt
     advanceIntro(dt)
