@@ -235,9 +235,10 @@ function installDuel() {
     // prediction window (or its stall timeout) on the other player's intro.
     function ready() {
       change('staged')
-      // Avoid flashing a waiting label during a normal round trip.
+      // The intro and mid-game sync both use 'staged'. A late intro
+      // timer must never overwrite the live “Syncing…” label.
       setTimeout(() => {
-        if (disposed || mode !== 'staged') return
+        if (disposed || holding || mode !== 'staged') return
         waiting.textContent = 'Waiting for ' + color(1 - seat) + '…'
         waiting.hidden = false
       }, 500)

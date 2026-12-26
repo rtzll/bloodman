@@ -185,6 +185,12 @@ try {
   if (paintOnDemand) await white.evaluate(() => window.paintBoard())
   await photo(white, 'live')
 
+  // Taking a screenshot on a software renderer can already stall a peer.
+  // Both players must exchange fresh inputs before we block the next batch.
+  const photographed = await white.evaluate(() => s[0])
+  await Promise.all(
+    both.map((p) => p.waitForFunction((tick) => mode === 'running' && s[0] > tick + 12, photographed, timeout)),
+  )
   // Simulate head-of-line blocking without closing either socket. Keep
   // packet order, including the relay's hold, until the route clears.
   await red.evaluate(() => {
@@ -197,10 +203,12 @@ try {
       for (const e of delayed) deliver(e)
     }
   })
-  await white.waitForFunction(() => mode === 'staged' && s[0] > 0, null, timeout)
-  assert.equal(await white.getByText('Syncing…').isVisible(), true)
+  await white.getByText('Syncing…').waitFor({ state: 'visible', ...timeout })
+  assert.equal(await white.evaluate(() => mode), 'staged')
   const frozen = await white.evaluate(() => s[0])
-  await white.waitForTimeout(200)
+  assert(frozen > photographed)
+  await white.waitForTimeout(550)
+  assert(await white.getByText('Syncing…').isVisible())
   assert.equal(await white.evaluate(() => s[0]), frozen)
   await red.evaluate(() => window.restoreDelivery())
   await Promise.all(
