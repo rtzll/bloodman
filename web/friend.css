@@ -1,3 +1,11 @@
+#startup {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 1.5rem;
+  text-transform: uppercase;
+}
 .wins {
   display: inline-flex;
   margin-left: 0.6em;

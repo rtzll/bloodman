@@ -85,8 +85,11 @@ function printBand(id: number) {
   }
   return c.canvas
 }
-const stamp = printStamp()
-const bands = [printBand(0), printBand(1)]
+let stamp: HTMLCanvasElement, bands: HTMLCanvasElement[]
+function printIntro() {
+  stamp = printStamp()
+  bands = [printBand(0), printBand(1)]
+}
 
 function contender(id: number, age: number, release: number, drift: number) {
   if (age < 0) return

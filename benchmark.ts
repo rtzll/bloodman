@@ -2,7 +2,7 @@
 // This measures browser work through the draw call, not network or display latency.
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 import { getWorkerBundleDir } from '@cloudflare/build-output-utils'
@@ -12,6 +12,7 @@ const count = Number(process.env.SAMPLES || 12)
 assert(Number.isInteger(count) && count >= 2 && count <= 200)
 const baseline = process.argv[2]
 const versions = baseline ? ['before', 'after'] : ['after']
+const engines = new Map<string, Buffer>()
 const samples: { engine: string; version: string; build: string; startup: number; input: number }[] = []
 const sizes = []
 const files = {
@@ -24,7 +25,20 @@ for (const [build, file] of Object.entries(files)) {
     const source =
       version === 'after' ? file : join(baseline, build === 'worker' ? 'worker.mjs' : build + '.html')
     const body = await readFile(source)
-    sizes.push({ build, version, bytes: body.length, gzip: gzipSync(body, { level: 9 }).length })
+    // Historical builds embedded Wasm. Count a separate engine once,
+    // including its own compression stream, and serve it to both browsers.
+    const parts = [body]
+    const engine = build === 'online' && body.toString().match(/"(duel-[a-f0-9]+\.wasm)"/)?.[1]
+    if (engine) {
+      const wasm = await readFile(join(dirname(source), engine))
+      engines.set(engine, wasm)
+      parts.push(wasm)
+    }
+    sizes.push({
+      build, version,
+      bytes: parts.reduce((n, part) => n + part.length, 0),
+      gzip: parts.reduce((n, part) => n + gzipSync(part, { level: 9 }).length, 0),
+    })
   }
 }
 console.table(sizes)
@@ -62,7 +76,10 @@ for (const driver of [chromium, webkit]) {
         )
       await p.route('**/*', (route) => {
         const url = new URL(route.request().url())
-        const body = pages.get(url.pathname.slice(1))
+        const path = url.pathname.slice(1)
+        const wasm = engines.get(path)
+        if (wasm) return route.fulfill({ contentType: 'application/wasm', body: wasm })
+        const body = pages.get(path)
         return body ? route.fulfill({ contentType: 'text/html', body }) : route.abort()
       })
       for (let i = -1; i < count; i++) {

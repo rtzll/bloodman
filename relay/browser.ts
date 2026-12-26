@@ -63,7 +63,28 @@ try {
     })
   })
   await white.setViewportSize({ width: 320, height: 568 })
-  await white.goto(url)
+  const engineRequests = new Map<Page, number>()
+  for (const p of both) p.on('request', (req) => {
+    if (req.url().endsWith('.wasm')) engineRequests.set(p, (engineRequests.get(p) ?? 0) + 1)
+  })
+  if (!live) {
+    // A failed preload must leave an actionable screen. The game must
+    // not accept input before it owns an initialized Wasm instance.
+    await white.route('**/*.wasm', (route) =>
+      route.fulfill({ contentType: 'application/wasm', body: 'invalid' }),
+    )
+    await white.goto(url)
+    await white.waitForSelector('#startup button')
+    assert.equal(await white.isVisible('#shell'), false)
+    await white.keyboard.press('Enter')
+    await white.unroute('**/*.wasm')
+    engineRequests.clear()
+    await white.tap('#startup button')
+  } else {
+    await white.goto(url)
+  }
+  await white.waitForSelector('#challenge')
+  assert.equal(await white.locator('#startup').count(), 0)
   // Try solo first, lose, then invite from the same tab without reloading.
   await white.tap('#plant')
   await wait(white, 'over')
@@ -109,6 +130,7 @@ try {
   await white.setViewportSize({ width: 390, height: 844 })
   await red.goto(url)
   await red.waitForSelector('#challenge')
+  if (!live) for (const p of both) assert.equal(engineRequests.get(p), 1, 'one engine download per page')
   await photo(red, 'ready')
   await red.click('#challenge')
   await red.waitForSelector('#duplicate')
@@ -399,6 +421,7 @@ try {
   await red.click('#cancel')
   await red.goto('about:blank')
   await red.goto(replay)
+  await red.waitForSelector('#start')
   assert.equal(await red.textContent('#start-label'), 'Watch replay')
   assert.equal(await red.textContent('#rival b'), 'White')
   assert.equal(await red.locator('.wins').count(), 0)

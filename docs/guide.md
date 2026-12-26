@@ -147,7 +147,7 @@ To check a deployment you control, run `node relay/browser.ts --live`. This open
 
 ## Browser benchmarks
 
-Run `just bench` after installing the browsers. The [benchmark](../benchmark.ts) reports raw and gzip bytes for each build and writes individual timings to `target/benchmark.json`. Set `SAMPLES=30` to increase the sample count. To compare versions, put the earlier offline page, online page and bundled Worker in one directory as `offline.html`, `online.html` and `worker.mjs`, then run `npm run bench -- path/to/directory`.
+Run `just bench` after installing the browsers. The [benchmark](../benchmark.ts) reports raw and gzip bytes for each build and writes individual timings to `target/benchmark.json`. The online total includes the versioned Wasm file fetched on startup. Set `SAMPLES=30` to increase the sample count. To compare versions, put the earlier offline page, online page and bundled Worker in one directory as `offline.html`, `online.html` and `worker.mjs`. Include the matching `duel-*.wasm` if the earlier version served it separately. Then run `npm run bench -- path/to/directory`.
 
 The benchmark alternates versions after a warm-up. It serves the HTML locally in desktop Chromium and phone-sized WebKit. Startup runs from navigation to the first ready frame. Input runs from a synthetic right-arrow keydown until the game has drawn the first move on Pulse seed 1. Both pages run solo with the mixer initialized. The results exclude hardware input latency, display scanout and the network trip to a friend.
 

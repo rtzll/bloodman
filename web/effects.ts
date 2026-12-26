@@ -1,4 +1,3 @@
-const spray = new Float32Array(w.memory.buffer, sprayPtr, 288)
 type Heard = { step: number | false; plant: number | false }
 let bursts: { p: number; dx: number; dy: number; seed: number; t: number; last: number }[] = [],
   points: { p: number; text: string; t: number }[] = [],
@@ -168,7 +167,6 @@ function warning(p: number) {
 }
 // Every draw reads the latest snapshot, including a correction on the same
 // tick. Bright pluses mark future fire. Only solid white cores can hurt.
-const incoming = new Int32Array(w.memory.buffer, warningPtr, 165)
 function imminentLanes() {
   w.duel_warning(ptr, s.length, warningPtr, incoming.length)
   for (const p of cells) {

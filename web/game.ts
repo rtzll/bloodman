@@ -1,6 +1,6 @@
 const keys: Record<string, number> = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4, KeyW: 1, KeyD: 2, KeyS: 3, KeyA: 4 }
 const held = new Map<string | number, number>(),
-  old = new Int32Array(s.length)
+  old = new Int32Array(stateWords)
 type GameMode = 'ready' | 'link' | 'intro' | 'staged' | 'running' | 'help' | 'paused' | 'ending' | 'round' | 'over'
 let mode: GameMode = 'ready',
   previous: GameMode = 'ready',
@@ -464,7 +464,7 @@ for (const [id, run] of Object.entries({
     run()
   })
 }
-window.addEventListener('keydown', (e) => {
+function keyDown(e: KeyboardEvent) {
   if (friend?.dialog.open) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if ((e.code === 'Space' || e.code === 'Enter') && e.target instanceof Element && e.target.closest('button,a')) return
@@ -486,18 +486,13 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Enter') primary()
   else if (e.code === 'Escape' && ['ready', 'over', 'round'].includes(mode)) returnToStart()
   else pause()
-})
-window.addEventListener('keyup', (e) => releaseDirection(e.code))
+}
 function away() {
   clear()
   if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
   if (audio?.state === 'running' && audio instanceof AudioContext) void Platform.changeAudio(audio.suspend.bind(audio))
 }
-window.addEventListener('blur', away)
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) away()
-})
 $('plant').onpointerdown = (e) => {
   e.preventDefault()
   plant()
@@ -510,8 +505,20 @@ $('plant').onclick = (e) => {
 window.addEventListener('hashchange', () => {
   if (!friend && /^#(watch|duel)=/.test(location.hash)) location.reload()
 })
-if (shared && saved) loadRound(saved[0])
-else reset()
-if (typeof installDuel === 'function' && shareable) installDuel()
-requestAnimationFrame(loop)
-warmAudio()
+function boot(instance: WebAssembly.Instance) {
+  initArt(instance)
+  printHud()
+  printIntro()
+  window.addEventListener('keydown', keyDown)
+  window.addEventListener('keyup', (e) => releaseDirection(e.code))
+  window.addEventListener('blur', away)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) away()
+  })
+  $('shell').hidden = false
+  if (shared && saved) loadRound(saved[0])
+  else reset()
+  if (typeof installDuel === 'function' && shareable) installDuel()
+  requestAnimationFrame(loop)
+  warmAudio()
+}

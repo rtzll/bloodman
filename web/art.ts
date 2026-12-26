@@ -9,19 +9,36 @@ function $<Id extends string>(id: Id): GameElement<Id> {
   if (!element) throw new Error('Missing element ' + id)
   return element as GameElement<Id>
 }
-const w = new WebAssembly.Instance(
-  new WebAssembly.Module(Uint8Array.from(atob(binary), (c) => c.charCodeAt(0))),
-).exports as import("./engine.ts").Engine
-const alloc = (n: number) => w.blood_alloc(n * 4, 16)
-const ptr = alloc(stateWords),
-  atlasPtr = alloc(160 * 640),
-  figPtr = alloc(60 * 50),
-  buf = alloc(36000),
-  sprayPtr = alloc(288),
-  warningPtr = alloc(165),
+let w: import('./engine.ts').Engine
+let ptr: number, atlasPtr: number, figPtr: number, buf: number, imagePtr: number
+let sprayPtr: number, warningPtr: number
+let s: Int32Array, spray: Float32Array, incoming: Int32Array, face: ImageData
+let masonry: HTMLCanvasElement, crate: HTMLCanvasElement
+
+// The hosted game streams the engine. Bind all memory views and print
+// the shared glyph atlas before drawing any textures or accepting input.
+function initArt(instance: WebAssembly.Instance) {
+  w = instance.exports as import('./engine.ts').Engine
+  const alloc = (n: number) => w.blood_alloc(n * 4, 16)
+  ptr = alloc(stateWords)
+  atlasPtr = alloc(160 * 640)
+  figPtr = alloc(60 * 50)
+  buf = alloc(36000)
+  sprayPtr = alloc(288)
+  warningPtr = alloc(165)
   imagePtr = alloc(480 * 500)
-const s = new Int32Array(w.memory.buffer, ptr, stateWords)
-const face = new ImageData(new Uint8ClampedArray(w.memory.buffer, imagePtr, 480 * 500 * 4), 480)
+  const memory = w.memory.buffer
+  s = new Int32Array(memory, ptr, stateWords)
+  spray = new Float32Array(memory, sprayPtr, 288)
+  incoming = new Int32Array(memory, warningPtr, 165)
+  face = new ImageData(new Uint8ClampedArray(memory, imagePtr, 480 * 500 * 4), 480)
+  w.duel_atlas(atlasPtr, 160 * 640)
+  type.putImageData(new ImageData(new Uint8ClampedArray(memory, atlasPtr, 160 * 640 * 4), 160), 0, 0)
+  masonry = sprite('wall')
+  crate = sprite('box')
+  floorPrint()
+  printRail()
+}
 const YOU = 8,
   CPU = 20,
   TILE = 40,
@@ -64,8 +81,6 @@ function layer(width: number, height: number) {
   return c.getContext('2d')!
 }
 const type = layer(160, 640)
-w.duel_atlas(atlasPtr, 160 * 640)
-type.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, atlasPtr, 160 * 640 * 4), 160), 0, 0)
 function char(c: CanvasRenderingContext2D, x: number, y: number, k: number, b: number, light = false, scale = 1) {
   c.drawImage(
     type.canvas,
@@ -165,8 +180,6 @@ function sprite(kind: string) {
     }
   return c.canvas
 }
-const masonry = sprite('wall'),
-  crate = sprite('box')
 const base = layer(W, H),
   smears = layer(W, H),
   map = layer(W, H)
@@ -209,8 +222,6 @@ function printRail() {
           char(c, x + i * 8, y + j * 10, i === 0 || j === 0 ? 18 : 4, i === 0 || j === 0 ? 0.8 : 0.2, true)
     }
 }
-floorPrint()
-printRail()
 function edgeTime(p: number) {
   if (s[SQUEEZE]) return s[EDGE + p] === INTERVAL ? s[SQUEEZE] : Infinity
   return s[EDGE + p] - s[PULSE]

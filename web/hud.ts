@@ -1,13 +1,15 @@
 // The same type atlas supplies the texture for buttons and
 // keycaps. Icon silhouettes sit on an integer grid like the heart meter.
-const hudPrint = layer(144, 120)
-hudPrint.globalAlpha = 0.16
-for (let j = 0; j < 12; j++)
-  for (let i = 0; i < 18; i++) {
-    const h = noise(j * 87 + i)
-    char(hudPrint, 4 + 8 * i, 5 + 10 * j, [10, 18, 9, 13, 7, 5][floor(h * 6)], 0.24 * h)
-  }
-document.documentElement.style.setProperty('--ink', 'url(' + hudPrint.canvas.toDataURL() + ')')
+function printHud() {
+  const hudPrint = layer(144, 120)
+  hudPrint.globalAlpha = 0.16
+  for (let j = 0; j < 12; j++)
+    for (let i = 0; i < 18; i++) {
+      const h = noise(j * 87 + i)
+      char(hudPrint, 4 + 8 * i, 5 + 10 * j, [10, 18, 9, 13, 7, 5][floor(h * 6)], 0.24 * h)
+    }
+  document.documentElement.style.setProperty('--ink', 'url(' + hudPrint.canvas.toDataURL() + ')')
+}
 const icons: Record<string, string[]> = {
   sound: [
     '......#....#.',

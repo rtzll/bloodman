@@ -2,6 +2,7 @@ import { readFileSync as file, writeFileSync } from 'node:fs'
 import { buildSync, transformSync } from 'esbuild'
 import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
+export const engineFile = 'duel-' + build + '.wasm'
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 
@@ -36,7 +37,7 @@ export function script(name: string) {
 
 function libraries(online: boolean) {
   const sources = ['replay', 'steering']
-  if (online) sources.push('pair', 'session')
+  if (online) sources.push('pair', 'session', 'hosted')
   const result = buildSync({
     stdin: {
       contents: [
@@ -79,11 +80,14 @@ export function gamePage(online = false) {
         libraries(online),
         'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,qrcode} = Bloodman;' : '',
-        'const binary="' + data('web/duel.wasm') + '";',
         'const foley=' + JSON.stringify(packFoley()) + ';',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(
           script,
         ),
+        online
+          ? 'Bloodman.startHosted(engineDownload,boot);'
+          : 'boot(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob("' +
+            data('web/duel.wasm') + '"),c=>c.charCodeAt(0)))));',
       ].join('\n'),
     )
 }
