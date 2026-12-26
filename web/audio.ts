@@ -268,6 +268,12 @@ const fusePitch = (p: number) => (s[OWNER + p] === YOU ? 1 : 0.76) * vary(0.044)
 function plantClick(p: number, pitch = fusePitch(p)) {
   play(STOP, (X(p) / W - 0.5) * 1.6, 0.83 * pitch, 0.9)
 }
+function refillSound(ready: number) {
+  // Let the blast attack pass, then answer the planting sound at the glint.
+  const rate = [1, 1, 1.1892, 1.4983][ready] * vary(0.026)
+  play(PIN, 0, rate * 1.2, 0.32, 0.14)
+  play(RING, 0, rate, 0.26, 0.17)
+}
 function fuse(p: number, pan: number, clicked: boolean) {
   const mine = s[OWNER + p] === YOU
   const pitch = fusePitch(p)

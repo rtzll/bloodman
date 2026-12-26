@@ -417,8 +417,13 @@ function ring(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry:
   }
 }
 // Pickups use the very same masks as the rules and portrait indicators.
-function upgrade(x: number, y: number, kind: number, t: number) {
-  const shape = kind === 2 ? icons.extra : icons.kick
+function pickup(p: number, t: number) {
+  const x = X(p), y = Y(p) + sin(t * 3.7) * 6
+  const kind = s[DROP + p], a = controlled()
+  // Duplicate permanent perks give this player a range boost instead.
+  const shape = kind === 2 && s[a + Actor.CAPACITY] === 2 ? icons.extra
+    : kind === 3 && !s[a + Actor.CAN_KICK] ? icons.kick
+    : icons.range
   const gap = 7
   halo(board, x, y, 92, 0.78)
   shape.forEach((row, j) => {
@@ -438,21 +443,16 @@ function rolling(p: number) {
   const f = s[TRAVEL + p] / (d > 8 ? 2 : d > 4 ? 18 : 4)
   return [X(p) + (X(q) - X(p)) * f, Y(p) + (Y(q) - Y(p)) * f]
 }
-function bead(p: number, t: number, live: boolean) {
+function bead(p: number, t: number) {
   const f = s[FUSE + p] / 132,
-    [x, y] = live ? rolling(p) : [X(p), Y(p) + sin(t * 3.7) * 6]
-  if (!live && s[DROP + p] > 1) {
-    const kind = s[DROP + p]
-    const a = controlled()
-    if (kind === 2 ? s[a + Actor.CAPACITY] === 2 : !s[a + Actor.CAN_KICK]) return upgrade(x, y, kind, t)
-  }
-  const beat = live ? 0.5 + 0.5 * cos(f * TAU * 5) : 0
-  const r = live ? 31 + 7 * beat : 22
-  halo(board, x, y, live ? 120 : 82, 0.55 + 0.3 * beat)
-  if (live && s[FUSE + p] > 19) warning(p)
+    [x, y] = rolling(p)
+  const beat = 0.5 + 0.5 * cos(f * TAU * 5)
+  const r = 31 + 7 * beat
+  halo(board, x, y, 120, 0.55 + 0.3 * beat)
+  if (s[FUSE + p] > 19) warning(p)
   const fast = s[DIR + p] > 8
-  if (live && fast) halo(board, x, y, 95, 0.68, pearl)
-  if (live && s[DIR + p] && (s[DIR + p] <= 4 || fast) && !reduce.matches) {
+  if (fast) halo(board, x, y, 95, 0.68, pearl)
+  if (s[DIR + p] && (s[DIR + p] <= 4 || fast) && !reduce.matches) {
     const d = s[DIR + p] - (fast ? 8 : 0),
       dx = [0, 0, -1, 0, 1][d],
       dy = [0, 1, 0, -1, 0][d]
@@ -516,8 +516,8 @@ function draw(t: number) {
       const phase = noise(p * 17) * 55 + t * 1.8
       const peak = clip(1 - abs((phase % 9) - 4.5) * 3)
       if (peak) glint(board, x - 48 + 24 * peak, y - 55, peak * 0.88, s[TILE + p] === 1)
-    } else if (s[FUSE + p] > 0) bead(p, t, true)
-    else if (s[DROP + p] && s[FIRE + p] === 0) bead(p, t, false)
+    } else if (s[FUSE + p] > 0) bead(p, t)
+    else if (s[DROP + p] && s[FIRE + p] === 0) pickup(p, t)
   }
   imminentLanes()
   effects(t)

@@ -30,7 +30,9 @@ Each new arena opens with a 1.5-second face-off. Press Enter or tap the board to
 
 ## Pickups and scoring
 
-A bright blast takes your only heart. Dark stains are safe. If both players get hit on the same tick, the duel ends in a draw. The drops below the board show how many you can plant. A shrinking ring gives you 2.2 seconds to get away, unless another blast reaches it first.
+A bright blast takes your only heart. Dark stains are safe. If both players get hit on the same tick, the duel ends in a draw.
+
+You start with two drops. Plant one and its icon below the board dims. As soon as it explodes, the icon lights up and you can plant again. The shrinking ring gives you 2.2 seconds to get away, unless another blast reaches your drop first.
 
 The three crates around each starting loop hide one of each pickup. Each is worth 25 points.
 
@@ -38,7 +40,7 @@ The three crates around each starting loop hide one of each pickup. Each is wort
 | --- | --- |
 | Double chevron | Walk into either player’s planted drop to kick it. It slides until it meets a wall, crate, player or another drop. The fuse keeps ticking. Meet an incoming drop head-on to volley it back at twice the normal kick speed. |
 | Plus | Plant up to three drops at once, up from two. |
-| Red drop | Your next blast reaches four tiles in each direction instead of two. |
+| ×2 | Your next blast reaches four tiles in each direction instead of two. |
 
 With Kick, hold the direction **toward** an approaching drop as it reaches the next square. A white streak marks a volley. Both sides can return the same drop, including one drifting on a current. Its owner still spends the slot and the last kicker gets credit for the blast. A chain already ignited cannot be kicked.
 
@@ -69,7 +71,7 @@ For practice, open `?arena=pulse`, `?arena=vein`, `?arena=clot` or `?arena=systo
 
 ## Boards and CPU tactics
 
-[The generator](../engine/arena.blood) keeps a fixed set of pillars and places 24, 26 or 28 crates. Every crate and hidden pickup has a partner across the center. Each player gets a loop around the nearest pillar and three closed exits out of four. A flood fill rejects starts with fewer than nine or more than 22 reachable tiles. Both sides can reach the central drop by breaking one or two crates. The symmetry and route checks draw on [Pommerman's board generator](https://github.com/MultiAgentLearning/playground/blob/master/pommerman/utility.py).
+[The generator](../engine/arena.blood) keeps a fixed set of pillars and places 24, 26 or 28 crates. Every crate and hidden pickup has a partner across the center. Each player gets a loop around the nearest pillar and three closed exits out of four. A flood fill rejects starts with fewer than nine or more than 22 reachable tiles. Both sides can reach the ×2 pickup in the center by breaking one or two crates. The symmetry and route checks draw on [Pommerman's board generator](https://github.com/MultiAgentLearning/playground/blob/master/pommerman/utility.py).
 
 [The CPU](../engine/rival.blood) searches for cover, pickups and firing positions. Before planting, it predicts chain reactions and checks that it can escape. It commits to a step and only reacts to your drops late in the countdown. Its tactics change with the arena.
 

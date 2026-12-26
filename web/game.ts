@@ -151,8 +151,8 @@ function change(next: GameMode) {
       input +
       '<br>Turn a corner to dodge the blast.</p>' +
       '<p class="rules">' +
-      pixels(icons.drop) +
-      ' 2× next blast · ' +
+      '<span role="img" aria-label="Double">' + pixels(icons.range) + '</span>' +
+      ' next blast · ' +
       pixels(icons.extra) +
       ' third drop<br>' +
       pixels(icons.kick) +
@@ -353,7 +353,7 @@ function feedback(heard?: Heard) {
   shake *= 0.77
   if (shake < 0.1) shake = 0
   events(old, heard)
-  supply()
+  supply(old)
   if (old[Slot.SCORE] !== s[Slot.SCORE] || statusChanged(YOU) || statusChanged(CPU)) update()
 }
 function statusChanged(a: number) {

@@ -82,6 +82,17 @@ const icons: Record<string, string[]> = {
     '...#######',
   ],
   arrow: ['....#', '...###', '..#####', '.##.#.##', '##..#..##', '....#', '....#', '....#', '....#'],
+  range: [
+    '..........####.',
+    '.........######',
+    '##...##......##',
+    '.##.##......###',
+    '..###......###.',
+    '.##.##....###..',
+    '##...##..###...',
+    '.........######',
+    '.........######',
+  ],
   extra: [
     '....###....',
     '....###....',
@@ -191,12 +202,18 @@ function display(e: HTMLElement, value: number) {
   e.setAttribute('aria-label', num)
   e.innerHTML = [...num].map((c) => numerals[Number(c)]).join('')
 }
-let charges = ''
-function supply() {
-  const a = controlled()
+const reserve = document.querySelector('.reserve')!
+function activeDrops(state: Int32Array, a: number) {
   let active = 0
-  for (const p of cells) if (s[FUSE + p] && s[OWNER + p] === a) active++
-  const count = s[a + Actor.CAPACITY] - active
+  for (const p of cells) if (state[FUSE + p] && state[OWNER + p] === a) active++
+  return active
+}
+let charges = ''
+function supply(previous?: Int32Array) {
+  const a = controlled()
+  const active = activeDrops(s, a)
+  const capacity = s[a + Actor.CAPACITY]
+  const count = capacity - active
   const seconds = s[PULSE]
     ? Math.ceil((INTERVAL - (s[PULSE] % INTERVAL)) / 60)
     : Math.ceil(abs(s[SQUEEZE]) / 60)
@@ -204,13 +221,26 @@ function supply() {
   const next = [count, active, s[a + Actor.CHARGED], s[a + Actor.CAN_KICK], warning].join('-')
   if (next === charges) return
   charges = next
-  $('status').innerHTML =
-    '<div class="reserve">' +
-    pixels(icons.drop).repeat(count) +
-    pixels(icons.drop, 'empty').repeat(active) +
-    '</div>' +
-    (s[a + Actor.CHARGED] ? '<span>2× range</span>' : '') +
-    (seconds ? '<span class="pulse">' + warning + '</span>' : s[a + Actor.CAN_KICK] ? '<span>Kick</span>' : '')
+  // Only a confirmed drop leaving play returns a slot. Kicks, upgrades
+  // and loading a fresh board must not sound like a refill.
+  const returned = previous && !s[Slot.RESULT] ? activeDrops(previous, a) - active : 0
+  if (reserve.childElementCount !== capacity) reserve.innerHTML = pixels(icons.drop).repeat(capacity)
+  for (let i = 0; i < capacity; i++) {
+    const drop = reserve.children[i]
+    drop.classList.toggle('empty', i >= count)
+    if (i >= count || !previous) for (const animation of drop.getAnimations()) animation.cancel()
+    if (i < count - returned || i >= count || reduce.matches) continue
+    drop.animate([
+      { clipPath: 'inset(100% 0 0)', easing: 'steps(6)' },
+      { clipPath: 'inset(0)', offset: 0.32 },
+      { color: '#fff9ef', filter: 'drop-shadow(0 0 6px currentColor)', transform: 'scale(1.24)', offset: 0.42 },
+      { filter: 'drop-shadow(0 0 0 transparent)', transform: 'scale(1)' },
+    ], 440)
+  }
+  if (returned > 0) refillSound(count)
+  $('range').textContent = s[a + Actor.CHARGED] ? '2× range' : ''
+  $('perk').textContent = seconds ? warning : s[a + Actor.CAN_KICK] ? 'Kick' : ''
+  $('perk').classList.toggle('pulse', !!seconds)
   $('status').setAttribute(
     'aria-label',
     count +

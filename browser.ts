@@ -270,8 +270,11 @@ for (const [browser, width, height, touch] of [
       run(2, 18)
       run(3, 18, true)
       run(4, 18, true)
+      const spent = document.querySelectorAll('.reserve .empty').length
       run(1, 9)
       run(0, 117)
+      const refills = Array.from(document.querySelectorAll('.reserve svg:not(.empty)'),
+        (slot) => slot.getAnimations().length)
       run(1, 9)
       run(2, 27)
       run(4, 18)
@@ -280,9 +283,9 @@ for (const [browser, width, height, touch] of [
       run(2, 3)
       draw(s[0] / 60)
       window.runSteps = run
-      return [s[12], s[DIR + 18], s[FUSE + 18] === fuse - 3, $('status').textContent.trim()]
+      return [spent, refills, s[12], s[DIR + 18], s[FUSE + 18] === fuse - 3, $('status').textContent.trim()]
     })
-    assert.deepEqual(result, [1, 2, true, 'Kick'])
+    assert.deepEqual(result, [2, [1, 1], 1, 2, true, 'Kick'])
     assert(await p.evaluate(() => poses[0].stretch > 0 && s[0] - poses[0].kick === 2))
     await image('kick')
     assert(
