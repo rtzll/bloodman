@@ -23,7 +23,6 @@ function installDuel() {
     return button
   }
   const challenge = insert($('launch'), 'challenge', 'Challenge a friend')
-  challenge.hidden = shared
   const exit = insert(document.querySelector('nav'), 'leave', 'Leave')
   const back = insert($('review'), 'leave-after', 'Leave')
   exit.hidden = back.hidden = true

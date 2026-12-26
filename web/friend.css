@@ -1,3 +1,6 @@
+.watching #challenge {
+  display: none;
+}
 #challenge {
   white-space: nowrap;
   padding-block: 12px;

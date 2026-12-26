@@ -16,6 +16,7 @@ Bright plus signs mark the blast path up to 300 ms in advance. The [Blood foreca
 | Plant a drop | Space | Plant |
 | Start, continue or resume | Enter | Play |
 | Pause | P or Esc | Pause |
+| Back to start after a result | Esc | House beside the speaker |
 | Restart arena | R | Pause → Restart arena |
 | Sound | M | Speaker |
 | Watch last replay | V | Arena result → Watch replay |

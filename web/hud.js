@@ -37,6 +37,20 @@ const icons = {
     '.....##',
     '......#',
   ],
+  home: [
+    '......#......',
+    '.....###.....',
+    '....#####....',
+    '...#######...',
+    '..#########..',
+    '.###########.',
+    '#############',
+    '..#########..',
+    '..###...###..',
+    '..###...###..',
+    '..###...###..',
+    '..###...###..',
+  ],
   pause: [
     '.###...###.',
     '.###...###.',
@@ -138,7 +152,7 @@ function pixels(pattern, klass = '') {
   )
 }
 $('sound').innerHTML = pixels(icons.sound, 'on') + pixels(icons.mute, 'off')
-for (const key of ['pause', 'help']) $(key).innerHTML = pixels(icons[key])
+for (const key of ['home', 'pause', 'help']) $(key).innerHTML = pixels(icons[key])
 for (const key of document.querySelectorAll('.keys kbd,#pad button')) key.innerHTML = pixels(icons.arrow)
 $('plant').innerHTML = pixels(icons.drop) + 'plant'
 const lives = [...document.querySelectorAll('.lives')]

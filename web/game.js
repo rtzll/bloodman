@@ -81,6 +81,11 @@ function controls() {
   $('sound').setAttribute('aria-pressed', String(soundOn))
   $('sound').title = (soundOn ? 'Mute' : 'Unmute') + ' (M)'
   $('pause').hidden = mode !== 'running'
+  // Live duels already have Leave. A paused replay has Exit replay.
+  const result = mode === 'over' || mode === 'round'
+  const canGoHome = result || (mode === 'ready' && replayInput) || (mode === 'paused' && !replayInput)
+  $('home').hidden = !!friend || !canGoHome
+  $('home').title = mode === 'paused' ? 'Back to start' : 'Back to start (Esc)'
   $('help').hidden = !['ready', 'paused'].includes(mode)
   $('again').hidden = mode !== 'paused'
   $('again').textContent = replayInput ? 'Exit replay' : 'Restart arena'
@@ -199,9 +204,18 @@ async function copyReplay() {
   }
 }
 function reset() {
+  if (shared) {
+    shared = false
+    history.replaceState(null, '', location.href.split('#')[0])
+  }
   if (audio && mode === 'ready') interfaceCue('ready', mode)
   const seed = seedParam === null ? floor(Math.random() * 65536) : Number(seedParam) & 65535
   loadRound(newRound(seed, checkpoint.arena, checkpoint.score), false)
+}
+function returnToStart() {
+  if ($('home').hidden) return
+  reset()
+  $('start').focus({ preventScroll: true })
 }
 function restart() {
   if (friend) return
@@ -450,6 +464,7 @@ function loop(now) {
   requestAnimationFrame(loop)
 }
 for (const [id, run] of Object.entries({
+  home: returnToStart,
   start,
   skip: start,
   go: primary,
@@ -488,7 +503,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') mute()
   else if (e.code === 'Slash') help()
   else if (e.code === 'Enter') primary()
-  else if (e.code !== 'Escape' || !['ready', 'over'].includes(mode)) pause()
+  else if (e.code === 'Escape' && ['ready', 'over', 'round'].includes(mode)) returnToStart()
+  else pause()
 })
 window.addEventListener('keyup', (e) => releaseDirection(e.code))
 function away() {

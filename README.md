@@ -20,6 +20,7 @@ Download [index.html](index.html) with **Download raw file** and open it in a br
 | Plant a drop | Space | Plant |
 | Start or continue | Enter | Play or the highlighted button |
 | Pause | P or Esc | Pause |
+| Back to start after a result | Esc | House beside the speaker |
 | Sound | M | Speaker |
 
 **Try a return.** Break a red crate and look for the double chevron. With Kick, you can walk into a planted drop to send it sliding. If your rival sends one your way, hold **toward** it to volley it back at double speed. The fuse keeps burning.
@@ -27,6 +28,8 @@ Download [index.html](index.html) with **Download raw file** and open it in a br
 The [field guide](docs/guide.md) covers pickups, scoring, all four arenas and a first chain reaction you can practice on a fixed board.
 
 ## Challenge a friend
+
+Already played a solo round? Tap the house beside the speaker or press **Esc** on the result screen. Your arena progress and last replay stay saved.
 
 Open [Bloodman](https://bloodman.christianrotzoll.com/) and choose **Challenge a friend**. Send the link or let your friend scan the QR code. The invitation expires after five minutes. The first guest to tap **Play** takes white. Red starts at the top left, white at the bottom right.
 

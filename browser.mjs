@@ -81,7 +81,7 @@ for (const [browser, width, height, touch] of [
     await image('live')
     await p.click('#pause')
     await p.evaluate(() => window.resumeFrames())
-    assert.deepEqual(await buttons(), ['help', 'sound', 'go', 'again'])
+    assert.deepEqual(await buttons(), ['home', 'help', 'sound', 'go', 'again'])
     await image('paused')
     assert(
       await p.evaluate(() => {
@@ -165,12 +165,13 @@ for (const [browser, width, height, touch] of [
     }
     await finish()
     assert.deepEqual(await p.evaluate(() => [s[2], saved.length, $('go').textContent]), [2, 1, 'Retry Pulse'])
-    assert.deepEqual(await buttons(), ['sound', 'go', 'watch'])
+    assert.deepEqual(await buttons(), ['home', 'sound', 'go', 'watch'])
     await image('over')
     const original = await p.evaluate(() => [...s, best])
     await p.click('#watch')
     await p.click('#pause')
     assert.equal(await p.textContent('#again'), 'Exit replay')
+    assert(await p.isHidden('#home'))
     await p.click('#again')
     assert.deepEqual(await buttons(), ['help', 'sound', 'start'])
     await p.keyboard.press('v')

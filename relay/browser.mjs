@@ -62,8 +62,17 @@ try {
   })
   await white.setViewportSize({ width: 320, height: 568 })
   await white.goto(url)
+  // Try solo first, lose, then invite from the same tab without reloading.
+  await white.tap('#plant')
+  await wait(white, 'over')
+  assert.equal(await white.textContent('#message h2'), 'CPU wins')
+  await photo(white, 'solo-loss')
+  await white.tap('#home')
+  await wait(white, 'ready')
+  assert.equal(await white.evaluate(() => !!saved && !friend && !replayInput), true)
   await white.tap('#challenge')
   await white.waitForSelector('#duplicate')
+  console.log('Solo loss → Home → Challenge a friend on touch')
   if (!live) {
     assert.equal(await white.isVisible('#qr'), false)
     assert.equal(await white.isVisible('#share'), false)
@@ -241,6 +250,8 @@ try {
   console.log('Two devices moved, planted and reconnected')
   await Promise.all(both.map((p) => wait(p, 'over')))
   await photo(white, 'over')
+  assert(await white.isHidden('#home'))
+  assert(await white.isVisible('#leave-after'))
   const snapshots = await Promise.all(
     both.map((p) => p.evaluate(() => [s[0], s[2], localStorage.bloodmanReplay, localStorage.bloodmanArena])),
   )
@@ -316,6 +327,10 @@ try {
   await wait(red, 'over')
   assert.equal(await red.evaluate(() => s[0]), snapshots[0][0])
   assert.equal(await red.evaluate(() => s[2]), 1)
+  await red.keyboard.press('Escape')
+  assert.equal(red.url(), url)
+  assert(await red.isVisible('#challenge'))
+  assert.equal(await red.textContent('#start-label'), 'Play')
   assert.deepEqual(errors, [])
   console.log('Two-player replay reached the recorded result')
 } catch (error) {
