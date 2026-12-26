@@ -64,8 +64,10 @@ try {
   })
   await white.setViewportSize({ width: 320, height: 568 })
   const engineRequests = new Map<Page, number>()
+  const qrRequests: Page[] = []
   for (const p of both) p.on('request', (req) => {
     if (req.url().endsWith('.wasm')) engineRequests.set(p, (engineRequests.get(p) ?? 0) + 1)
+    if (new URL(req.url()).pathname === '/qr.js') qrRequests.push(p)
   })
   if (!live) {
     // A failed preload must leave an actionable screen. The game must
@@ -100,8 +102,24 @@ try {
     assert.equal(await white.isVisible('#qr'), false)
     assert.equal(await white.isVisible('#share'), false)
     assert.match(await white.textContent('#invite-detail') ?? '', /on this device/)
-    // Exercise the LAN layout without exposing the relay on the local network.
-    await white.evaluate(() => showInviteOptions('192.168.1.23'))
+    assert.equal(qrRequests.length, 0, 'solo and loopback invitations need no encoder')
+    await white.tap('#cancel')
+    // Simulate a LAN host without binding the test relay to the network.
+    await white.evaluate(() => { window.canScan = () => true })
+    let release!: () => void
+    const stalled = new Promise<void>((resolve) => { release = resolve })
+    await white.route('**/qr.js', async (route) => {
+      await stalled
+      await route.continue()
+    })
+    await white.tap('#challenge')
+    await white.waitForSelector('#duplicate')
+    assert.equal(qrRequests.length, 1)
+    assert.equal(await white.isVisible('#qr'), false)
+    await white.tap('#share')
+    await white.tap('#duplicate')
+    assert.equal(await white.evaluate(() => window.sharedUrl === window.copied && !!window.copied), true)
+    release()
   }
   await white.waitForSelector('#qr')
   await white.tap('#share')
@@ -130,14 +148,34 @@ try {
   await white.setViewportSize({ width: 390, height: 844 })
   await red.goto(url)
   await red.waitForSelector('#challenge')
-  if (!live) for (const p of both) assert.equal(engineRequests.get(p), 1, 'one engine download per page')
+  if (!live) {
+    for (const p of both) assert.equal(engineRequests.get(p), 1, 'one engine download per page')
+    assert.equal(qrRequests.length, 1)
+    await red.evaluate(() => { window.canScan = () => true })
+    await red.route('**/qr.js', (route) => route.fulfill({
+      contentType: 'text/javascript', body: 'throw new Error("Encoder unavailable")',
+    }))
+    await red.click('#challenge')
+    await red.waitForSelector('#duplicate')
+    await red.click('#duplicate')
+    assert.equal(qrRequests.length, 2)
+    assert.equal(await red.isVisible('#qr'), false)
+    assert.match(await red.evaluate(() => window.copied), /#duel=/)
+    await red.click('#cancel')
+    await red.unroute('**/qr.js')
+    await red.reload()
+    await red.waitForSelector('#challenge')
+    await red.evaluate(() => { window.canScan = () => true })
+    console.log('Copy and Share work while QR is pending, and Copy survives encoder failure')
+  }
   await photo(red, 'ready')
   await red.click('#challenge')
   await red.waitForSelector('#duplicate')
-  assert.equal(await red.isVisible('#qr'), live)
+  await red.waitForSelector('#qr')
   await photo(red, 'invite')
   await red.click('#duplicate')
   const invitation = await red.evaluate(() => window.copied)
+  const hostDownloads = qrRequests.length
   assert.equal(new URL(invitation).origin, new URL(url).origin)
   assert.match(invitation, /#duel=[0-9a-f]{32}\.[0-9a-f]{32}$/)
   await red.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') })
@@ -433,6 +471,7 @@ try {
   assert.equal(red.url(), url)
   assert(await red.isVisible('#challenge'))
   assert.equal(await red.textContent('#start-label'), 'Play')
+  assert.equal(qrRequests.length, hostDownloads, 'joining, playing and replaying need no QR download')
   assert.deepEqual(errors, [])
   console.log('Two-player replay reached the recorded result')
 } catch (error) {

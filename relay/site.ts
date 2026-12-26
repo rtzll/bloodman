@@ -1,6 +1,7 @@
 // The downloadable index stays standalone. Only this build has online controls,
 // a QR encoder or networking code. No dev server or source tree in the upload.
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { buildSync } from 'esbuild'
 import { engineFile, gamePage, script } from '../pack.ts'
 import project from '../cloudflare.config.ts'
 const read = (path: string) => readFileSync(path, 'utf8')
@@ -28,17 +29,22 @@ const meta = `<script>const engineDownload=fetch("${engineFile}").catch(()=>Resp
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${url}preview.jpg">
 <meta name="twitter:image:alt" content="${alt}">`
-const online = [
-  '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/',
-  script('truce'),
-  script('friend'),
-].join('\n')
+const online = [script('truce'), script('friend')].join('\n')
 const page = gamePage(true)
   .replace('</style>', () => read('web/friend.css') + '</style>')
   .replace('</main>', () => '</main>' + read('web/friend.html'))
   .replace('<script>', () => '<script>\n' + online + '\n</script>\n<script>')
   .replace(/<meta name="description"[^>]*>/, () => meta)
 mkdirSync('dist', { recursive: true })
+buildSync({
+  entryPoints: ['web/qr.ts'],
+  outfile: 'dist/qr.js',
+  format: 'esm',
+  target: 'es2022',
+  bundle: true,
+  minify: true,
+  banner: { js: '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/' },
+})
 copyFileSync('docs/preview.jpg', 'dist/preview.jpg')
 copyFileSync('web/duel.wasm', 'dist/' + engineFile)
 writeFileSync('dist/index.html', page)

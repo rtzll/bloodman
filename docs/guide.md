@@ -100,7 +100,7 @@ Use **Watch replay** at the end or press **V** at the start. A shared link opens
 
 The default `npm run dev` listens on this computer only. If the computer has several private addresses, select the Wi-Fi address explicitly, for example `HOST=192.168.1.23 npm run dev`. If the phone cannot load even the printed address, check that the network allows devices to reach each other.
 
-The invitation uses the address you opened. A loopback link points back to the device scanning it. This development server uses plain HTTP, so browser sharing options can be limited. Use HTTPS for a public host. The QR encoder runs on the device.
+The invitation uses the address you opened. A loopback link points back to the device scanning it. This development server uses plain HTTP, so browser sharing options can be limited. Use HTTPS for a public host. Only the host downloads the QR encoder, while the private link is being created. You can copy the link even if the encoder fails to load. The QR code is generated on your device.
 
 ### What the relay does
 

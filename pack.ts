@@ -42,7 +42,6 @@ function libraries(online: boolean) {
     stdin: {
       contents: [
         "export * as Platform from './web/platform.ts'",
-        online ? "export { default as qrcode } from 'qrcode-generator'" : '',
         ...sources.map((name) => "export * from './web/" + name + ".ts'"),
       ].join('\n'),
       resolveDir: process.cwd(),
@@ -79,7 +78,7 @@ export function gamePage(online = false) {
         'const rules="' + build + '";',
         libraries(online),
         'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
-        online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,qrcode} = Bloodman;' : '',
+        online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,loadQR} = Bloodman;' : '',
         'const foley=' + JSON.stringify(packFoley()) + ';',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(
           script,

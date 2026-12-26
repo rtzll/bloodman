@@ -19,6 +19,7 @@ declare const { DuelSeries, PairTimeline, startWait }: typeof import('./pair.ts'
 type RelayMessage = import('./protocol.ts').RelayMessage
 type PlayerMessage = import('./protocol.ts').PlayerMessage
 declare const { startDuel }: typeof import('./session.ts')
+declare const { loadQR }: typeof import('./hosted.ts')
 interface FriendSession {
   seat: number
   dialog: HTMLDialogElement

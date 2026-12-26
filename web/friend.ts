@@ -1,12 +1,6 @@
 // A phone scanning a loopback URL would look for the game on the phone.
-function showInviteOptions(hostname: string) {
-  const local =
-    /^(127(\.\d+){3}|(.*\.)?localhost\.?)$/.test(hostname) || hostname === '[::1]' || hostname === '0.0.0.0'
-  $('qr').hidden = local
-  $('share').hidden = local || !navigator.share
-  $('invite-detail').textContent = local
-    ? 'Open the link in a second window on this device.'
-    : 'Scan to play as white.'
+function canScan(hostname: string) {
+  return !/^(127(\.\d+){3}|(.*\.)?localhost\.?|\[::1\]|0\.0\.0\.0)$/.test(hostname)
 }
 
 // Invitations use a one-use fragment. The red and white seat credentials
@@ -39,8 +33,7 @@ function installDuel() {
       action === 'error' ? 'Back to game' : action === 'wait' ? 'Leave duel' : 'Cancel'
     $('join').hidden = action !== 'join'
     $('duplicate').hidden = action !== 'copy'
-    if (action === 'copy') showInviteOptions(location.hostname)
-    else $('qr').hidden = $('share').hidden = true
+    $('qr').hidden = $('share').hidden = true
     characters(0.37, true)
     dialog.querySelectorAll<HTMLCanvasElement>('.duel-portraits canvas').forEach((el, id) => {
       const c = el.getContext('2d')!
@@ -50,19 +43,7 @@ function installDuel() {
     if (!dialog.open) dialog.showModal()
   }
 
-  function displayCode(link: string) {
-    const code = qrcode(0, 'M')
-    code.addData(link)
-    code.make()
-    const n = code.getModuleCount()
-    const qr = $('qr')
-    qr.width = qr.height = (n + 8) * 8
-    const c = qr.getContext('2d')!
-    c.fillStyle = '#fff9ef'
-    c.fillRect(0, 0, qr.width, qr.height)
-    c.fillStyle = '#09090a'
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) if (code.isDark(i, j)) c.fillRect(32 + j * 8, 32 + i * 8, 8, 8)
+  function displayLink(link: string, remote: boolean) {
     $('duplicate').textContent = 'Copy link'
     $('duplicate').onclick = async () => {
       if (await Platform.copy(link, 'Copy invitation')) {
@@ -73,7 +54,11 @@ function installDuel() {
     $('share').onclick = async () => {
       if ((await Platform.share(link)) === 'copy') $('duplicate').click()
     }
-    show('Challenge a friend', '', 'copy')
+    const detail = remote
+      ? 'Send the link to play as white.'
+      : 'Open the link in a second window on this device.'
+    show('Challenge a friend', detail, 'copy')
+    $('share').hidden = !remote || !navigator.share
     $('duplicate').focus()
   }
 
@@ -99,6 +84,7 @@ function installDuel() {
   }
 
   function session(isGuest: boolean) {
+    let encoder: ReturnType<typeof loadQR> | undefined
     let channel: import('./session.ts').Channel
     let cancelConnection: (() => void) | undefined
     let stalledAt = 0,
@@ -150,7 +136,17 @@ function installDuel() {
           onOpen: (connection) => {
             channel = connection
           },
-          onInvitation: (fragment) => displayCode(location.origin + '/' + fragment),
+          onInvitation(fragment) {
+            const link = location.origin + '/' + fragment
+            displayLink(link, !!encoder)
+            // A late download must not repaint a cancelled or joined room.
+            void encoder?.then((qr) => {
+              if (!qr || disposed || timeline || !dialog.open) return
+              qr.drawCode($('qr'), link)
+              $('qr').hidden = false
+              $('invite-detail').textContent = 'Scan to play as white.'
+            })
+          },
           onPacket: receive,
           playing: () => mode === 'running' && !finished,
           canResume: () => !!timeline && !accepted,
@@ -365,6 +361,7 @@ function installDuel() {
     }
     function host() {
       show('Challenge a friend', 'Creating a private link…')
+      if (canScan(location.hostname)) encoder = loadQR()
       connect()
     }
     function guest() {
