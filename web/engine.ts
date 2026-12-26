@@ -8,6 +8,7 @@ export interface Engine extends WebAssembly.Exports {
   duel_pair(...args: [...Slice, seed: number, arena: number]): void
   duel_step(...args: [...Slice, direction: number, plant: number]): void
   duel_step_pair(...args: [...Slice, red: number, white: number]): void
+  duel_growth_ticks(...args: Slice): number
   duel_steer(...args: [...Slice, wanted: number, forward: number]): number
   duel_turn(...args: [...Slice, seat: number, wanted: number, forward: number]): number
   duel_warning(...args: [...Slice, ...Slice]): void

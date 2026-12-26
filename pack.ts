@@ -3,9 +3,10 @@ import { buildSync, transformSync } from 'esbuild'
 import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
 export const engineFile = 'duel-' + build + '.wasm'
-// This refactor matches the previous engine tick for tick. Keep replay links
-// and duel handshakes compatible. Other binaries get their own rules ID.
-const rules = build === '22231af61592b310' ? '9fc9774cbef5d3aa' : build
+// These builds match the original simulation tick for tick. Keep replay
+// links and duel handshakes compatible. New binaries default to a new ID.
+const compatible = ['22231af61592b310', '07d92999a0dd0f86']
+const rules = compatible.includes(build) ? '9fc9774cbef5d3aa' : build
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 

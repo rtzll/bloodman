@@ -113,9 +113,10 @@ function change(next: GameMode) {
   $('skip').hidden = mode !== 'intro'
   if (mode === 'paused') {
     const [stage, detail] = arenas[s[Slot.ARENA]]
-    const oldClot = s[Slot.ARENA] === 2 && [1, 2].includes(s[RECORDING])
-    $('message').innerHTML =
-      '<h2>Paused</h2>' + stage + ' · ' + (oldClot ? 'Broken crates grow back in 10 s.' : detail)
+    const hint = s[Slot.ARENA] === 2
+      ? 'Broken crates grow back in ' + w.duel_growth_ticks(ptr, s.length) / 60 + ' s.'
+      : detail
+    $('message').innerHTML = '<h2>Paused</h2>' + stage + ' · ' + hint
     $('go').textContent = 'Resume'
   }
   if ((mode === 'over' || mode === 'round') && !s[Slot.PAIR]) {

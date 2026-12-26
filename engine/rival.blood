@@ -44,7 +44,7 @@ priv fn distance(p: u64, q: u64) -> i32 {
 priv enum Personality { Classic, Rookie, Trickster, Hunter, Executioner }
 
 priv fn personality(s: [i32]) -> Personality {
-    if s[RECORDING] == 1 { return .Classic }
+    if replay_rules(s).classic_rival { return .Classic }
     match s[ARENA] {
         arena if arena == VEIN => .Trickster,
         arena if arena == CLOT => .Hunter,

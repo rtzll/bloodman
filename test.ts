@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 // Catch drift on the Blood side even when CI uses the checked-in Wasm.
 const offsets = new Map<string, number>()
-for (const name of ['duel', 'pair', 'run', 'scoring', 'variants']) {
+for (const name of ['duel', 'pair', 'replay', 'run', 'scoring', 'variants']) {
   const source = readFileSync('engine/' + name + '.blood', 'utf8')
   for (const [, field, word] of source.matchAll(/^priv const (\w+): u64 = (\d+)$/gm))
     offsets.set(field, Number(word))

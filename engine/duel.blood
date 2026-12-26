@@ -4,8 +4,6 @@ pub fn root() {}
 
 // A 13 × 9 floor with a sentinel wall on all four sides. The browser reads
 // this flat snapshot directly. Ticks are 1/60 s, including in the AI search.
-// Zero is live play. Earlier recordings opt into the rules they were made with.
-priv const RECORDING: u64 = 38
 priv const SIZE: u64 = 165
 priv const TICK: u64 = 0
 priv const SCORE: u64 = 1
@@ -117,7 +115,7 @@ priv fn rebound(mut s: [i32], p: u64, d: i32) -> bool {
 }
 
 priv fn volley(mut s: [i32], p: u64, d: i32, input: i32, white: i32) -> bool {
-    if s[RECORDING] != 0 || s[LINK + p] > 1 || s[FUSE + p] <= 2 { return false }
+    if !replay_rules(s).volleys || s[LINK + p] > 1 || s[FUSE + p] <= 2 { return false }
     let q = step(p, d)
     let back = if d <= 2 { d + 2 } else { d - 2 }
     for a in [YOU, CPU] {
@@ -280,7 +278,7 @@ priv fn burn(mut s: [i32]) {
         if s[PAIR] == 0 && is_mine(s[SOURCE + p]) && (s[ARENA] != CLOT || s[ZONE + p] == 0) {
             s[SCORE] += 10
         }
-        if s[ARENA] == CLOT { s[ZONE + p] = growth_ticks(s) }
+        if s[ARENA] == CLOT { s[ZONE + p] = replay_rules(s).growth_ticks }
     }
 }
 

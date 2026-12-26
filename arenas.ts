@@ -261,6 +261,21 @@ try {
   })
   await p.goto(url)
   assert.deepEqual(await state(), ['ready', 2, 0])
+  // The pause hint must describe the recording's rules, even after the
+  // current arena changed to a six-second regrowth cycle.
+  for (const [originalRules, seconds] of [
+    ['1b8500966e18086a', 10],
+    ['f949f330d375c34a', 10],
+    ['7dcdeff81e69892b', 6],
+    ['9fc9774cbef5d3aa', 6],
+  ] as const) {
+    const hint = await p.evaluate((originalRules) => {
+      loadRound({ ...newRound(1, 2), originalRules }, true)
+      change('paused')
+      return $('message').textContent
+    }, originalRules)
+    assert(hint?.includes('Broken crates grow back in ' + seconds + ' s.'), originalRules)
+  }
   // Recorded before the rival refactor. The Hunter reaches a stationary
   // player on tick 1092 without changing the banked score.
   const hunter = {

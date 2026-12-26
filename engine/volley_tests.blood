@@ -31,17 +31,32 @@ test "a head-on volley doubles speed and a second return keeps the original fuse
     assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && credit(s, 18) == BACK
 }
 
-test "no kick, sideways dodge, locked link, blocked return and legacy games cannot volley" {
-    for case in 0..5 {
+test "no kick, sideways dodge, locked link and blocked return prevent a volley" {
+    for case in 0..4 {
         let s = fixture()
         start_arena(mut s, 1, VEIN, 0)
         incoming(mut s)
         if case == 0 { s[YOU + CAN_KICK] = 0 }
         if case == 2 { s[LINK + 17] = 2 }
         if case == 3 { s[TILE + 18] = 2 }
-        if case == 4 { s[RECORDING] = 3 }
         advance(mut s, if case == 1 { 3 } else { 2 }, 0)
         assert s[VOLLEY] == 0 && s[DIR + 18] != 10
+    }
+}
+
+test "each replay era keeps its rival, Clot timer and volley rules" {
+    let seconds = [6i32, 10, 10, 6]
+    for era in 0..seconds.len() {
+        let s = fixture()
+        start_arena(mut s, 1, CLOT, 0)
+        s[RECORDING] = era.to_i32()
+        assert growth_ticks(s) == seconds[era] * 60
+        if era == 1 { assert personality(s) is .Classic }
+        else { assert personality(s) is .Hunter }
+        incoming(mut s)
+        advance(mut s, 2, 0)
+        assert (s[VOLLEY] == 17) == (era == 0)
+        assert (s[DIR + 18] == 10) == (era == 0)
     }
 }
 

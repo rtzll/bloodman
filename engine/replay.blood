@@ -1,0 +1,25 @@
+namespace bloodman
+
+// The browser maps saved build IDs to one word in the snapshot. Live games
+// and compatible replays use zero. Older recordings keep their original moves.
+priv const RECORDING: u64 = 38
+
+@derive(Copy)
+priv struct ReplayRules {
+    classic_rival: bool = false,
+    growth_ticks: i32 = GROW,
+    volleys: bool = true,
+}
+
+priv fn replay_rules(s: [i32]) -> ReplayRules {
+    match s[RECORDING] {
+        0 => ReplayRules {},
+        1 => ReplayRules { classic_rival: true, growth_ticks: 600, volleys: false },
+        2 => ReplayRules { growth_ticks: 600, volleys: false },
+        _ => ReplayRules { volleys: false },
+    }
+}
+
+// The pause screen and the simulation use the same Clot timer.
+@export("duel_growth_ticks")
+pub fn growth_ticks(s: [i32]) -> i32 { replay_rules(s).growth_ticks }
