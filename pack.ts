@@ -7,7 +7,7 @@ const data = (f: string) => file(f).toString('base64')
 // Bundle imported libraries once. The rest of the page stays a classic
 // script so the offline file and the capture tools share the same globals.
 export function script(name: string) {
-  return transformSync(read('web/' + name + '.ts'), { loader: 'ts' }).code
+  return transformSync(read('web/' + name + '.ts'), { loader: 'ts', target: 'es2022', minify: true }).code
 }
 
 function libraries(online: boolean) {
@@ -17,6 +17,7 @@ function libraries(online: boolean) {
     stdin: {
       contents: [
         "export * as Platform from './web/platform.ts'",
+        online ? "export { default as qrcode } from 'qrcode-generator'" : '',
         ...sources.map((name) => "export * from './web/" + name + ".ts'"),
       ].join('\n'),
       resolveDir: process.cwd(),
@@ -53,7 +54,7 @@ export function gamePage(online = false) {
         'const rules="' + build + '";',
         libraries(online),
         'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
-        online ? 'const {DuelSeries,PairTimeline,startWait,startDuel} = Bloodman;' : '',
+        online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,qrcode} = Bloodman;' : '',
         'const binary="' + data('web/duel.wasm') + '";',
         'const foley="' + data('assets/foley.pcm') + '";',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(

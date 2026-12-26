@@ -26,7 +26,6 @@ const meta = `<meta name="description" content="${description}">
 <meta name="twitter:image:alt" content="${alt}">`
 const online = [
   '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/',
-  read('node_modules/qrcode-generator/dist/qrcode.js'),
   script('truce'),
   script('friend'),
 ].join('\n')
