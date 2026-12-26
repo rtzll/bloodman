@@ -2,15 +2,11 @@ import * as Effect from 'effect/Effect'
 
 // This module is built separately. A failed download leaves Copy and
 // Share available and must never fail the room connection.
-export function loadQR() {
-  const url = './qr.js'
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: (): Promise<typeof import('./qr.ts')> => import(url),
-      catch: (cause) => ({ _tag: 'QrUnavailable', cause }) as const,
-    }).pipe(Effect.timeout(10000), Effect.orElseSucceed(() => null)),
-  )
-}
+const qrUrl = './qr.js'
+export const loadQR = Effect.tryPromise({
+  try: (): Promise<typeof import('./qr.ts')> => import(qrUrl),
+  catch: (cause) => ({ _tag: 'QrUnavailable', cause }) as const,
+}).pipe(Effect.timeout(10000), Effect.orElseSucceed(() => null))
 
 // Only the hosted build has an engine request. Keep a slow or failed
 // download out of the game loop and preserve the invitation on retry.

@@ -45,15 +45,15 @@ function installDuel() {
 
   function displayLink(link: string, remote: boolean) {
     $('duplicate').textContent = 'Copy link'
-    $('duplicate').onclick = async () => {
-      if (await Platform.copy(link, 'Copy invitation')) {
+    async function deliver(action: 'copy' | 'share') {
+      const result = await Platform.runPromise(Platform[action](link, 'Copy invitation'))
+      if (result === 'copied') {
         $('duplicate').textContent = 'Copied'
         interfaceCue('ready', 'copy')
       }
     }
-    $('share').onclick = async () => {
-      if ((await Platform.share(link)) === 'copy') $('duplicate').click()
-    }
+    $('duplicate').onclick = () => deliver('copy')
+    $('share').onclick = () => deliver('share')
     const detail = remote
       ? 'Send the link to play as white.'
       : 'Open the link in a second window on this device.'
@@ -84,7 +84,7 @@ function installDuel() {
   }
 
   function session(isGuest: boolean) {
-    let encoder: ReturnType<typeof loadQR> | undefined
+    let encoder: Promise<typeof import('./qr.ts') | null> | undefined
     let channel: import('./session.ts').Channel
     let cancelConnection: (() => void) | undefined
     let stalledAt = 0,
@@ -361,7 +361,7 @@ function installDuel() {
     }
     function host() {
       show('Challenge a friend', 'Creating a private link…')
-      if (canScan(location.hostname)) encoder = loadQR()
+      if (canScan(location.hostname)) encoder = Platform.runPromise(loadQR)
       connect()
     }
     function guest() {

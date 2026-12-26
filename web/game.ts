@@ -180,7 +180,8 @@ async function copyReplay() {
   if (!saved || !shareable) return
   const url = new URL(location.href)
   url.hash = 'watch=' + btoa(encodeMatch(rules, saved))
-  if (await Platform.copy(url.href, 'Copy replay link')) $('copy').textContent = 'Copied'
+  const result = await Platform.runPromise(Platform.copy(url.href, 'Copy replay link'))
+  if (result === 'copied') $('copy').textContent = 'Copied'
 }
 function reset() {
   if (shared) {

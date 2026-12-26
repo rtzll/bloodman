@@ -2,6 +2,9 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Result from 'effect/Result'
 
+// Classic scripts run these effects only when a browser event requests them.
+export { runPromise } from 'effect/Effect'
+
 type Key = 'bloodmanBest' | 'bloodmanSound' | 'bloodmanArena' | 'bloodmanReplay'
 type Capability = 'Clipboard' | 'Share' | 'Audio'
 const unavailable =
@@ -36,35 +39,31 @@ export function link(fragment: string) {
 }
 
 export function copy(text: string, label: string) {
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: () => navigator.clipboard.writeText(text),
-      catch: unavailable('Clipboard'),
-    }).pipe(
-      Effect.match({
-        onSuccess: () => true,
-        onFailure: () => {
-          window.prompt(label, text)
-          return false
-        },
-      }),
-    ),
+  return Effect.tryPromise({
+    try: () => navigator.clipboard.writeText(text),
+    catch: unavailable('Clipboard'),
+  }).pipe(
+    Effect.match({
+      onSuccess: () => 'copied' as const,
+      onFailure: () => {
+        window.prompt(label, text)
+        return 'manual' as const
+      },
+    }),
   )
 }
 
-export function share(url: string) {
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: () => navigator.share({ title: 'Bloodman', url }),
-      catch: unavailable('Share'),
-    }).pipe(
-      Effect.match({
-        onSuccess: () => 'shared' as const,
-        onFailure: ({ cause }) =>
-          cause instanceof DOMException && cause.name === 'AbortError'
-            ? ('cancelled' as const)
-            : ('copy' as const),
-      }),
+export function share(url: string, label: string) {
+  return Effect.tryPromise({
+    try: () => navigator.share({ title: 'Bloodman', url }),
+    catch: unavailable('Share'),
+  }).pipe(
+    Effect.as('shared' as const),
+    // Dismissing the native sheet should leave the clipboard untouched.
+    Effect.catchTag('Share', ({ cause }) =>
+      cause instanceof DOMException && cause.name === 'AbortError'
+        ? Effect.succeed('cancelled' as const)
+        : copy(url, label),
     ),
   )
 }
