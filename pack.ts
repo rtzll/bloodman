@@ -2,9 +2,9 @@ import { readFileSync as file, writeFileSync } from 'node:fs'
 import { transformSync } from 'esbuild'
 import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
-const read = (f) => file(f, 'utf8')
-const data = (f) => file(f).toString('base64')
-const moduleCode = (path) => transformSync(read(path), { loader: 'ts' }).code.replace(/^export /gm, '')
+const read = (f: string) => file(f, 'utf8')
+const data = (f: string) => file(f).toString('base64')
+const moduleCode = (path: string) => transformSync(read(path), { loader: 'ts' }).code.replace(/^export /gm, '')
 const page = read('web/page.html')
   .replace('@ICON@', data('web/favicon.svg'))
   .replace('@FONT@', data('assets/openmono-kinky-400.woff2'))

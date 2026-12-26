@@ -53,7 +53,7 @@ try {
   }
   console.log(await page.evaluate(() => [s[0], s[1], s[11], s[23]]))
   const samples = await page.evaluate(async () => {
-    const mix = await audio.startRendering()
+    const mix = await (audio as OfflineAudioContext).startRendering()
     const l = mix.getChannelData(0),
       r = mix.getChannelData(1)
     const bytes = new Int16Array(2 * l.length)
@@ -71,7 +71,7 @@ try {
 } finally {
   await browser.close()
 }
-function ffmpeg(...args) {
+function ffmpeg(...args: string[]) {
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' })
 }
 ffmpeg(

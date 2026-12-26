@@ -150,7 +150,7 @@ test('expiry removes only the idle invitation', async () => {
     two = await book()
   const stub = exports.Duel.getByName(one.room)
   await runInDurableObject(stub, (_, ctx) => {
-    const room = ctx.storage.kv.get('room')
+    const room = ctx.storage.kv.get<Record<string, unknown>>('room')
     ctx.storage.kv.put('room', { ...room, until: 0 })
   })
   expect(await runDurableObjectAlarm(stub)).toBe(true)

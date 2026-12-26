@@ -4,10 +4,10 @@ default:
 build:
     PATH="/opt/homebrew/opt/lld@22/bin:/opt/homebrew/opt/llvm@22/bin:$PATH" blood build . --target wasm32-unknown-unknown --emit cdylib --release --opt=3 -o web/duel.wasm
     chmod 644 web/duel.wasm
-    node pack.mjs
+    node pack.ts
 
 pack:
-    node pack.mjs
+    node pack.ts
 
 test:
     blood test .
@@ -24,13 +24,13 @@ network seeds="8":
     node network-test.ts {{seeds}}
 
 serve:
-    node serve.mjs
+    node serve.ts
 
 browser:
-    node browser.mjs
+    node browser.ts
 
 demo:
-    node demo.mjs
+    node demo.ts
 
 simulate count="256" arena="0":
     node simulate.ts {{count}} {{arena}}
@@ -42,7 +42,7 @@ fuzz-pair count="100":
     blood test . -k "generated pair" --fuzz {{count}}
 
 arenas:
-    node arenas.mjs
+    node arenas.ts
 
 # Local Worker with WebSockets. The standalone build stays offline.
 online:

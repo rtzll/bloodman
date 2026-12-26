@@ -2,8 +2,8 @@
   "compilerOptions": {
     "strict": true, "noEmit": true, "target": "ES2023", "module": "ESNext",
     "moduleResolution": "Bundler", "allowImportingTsExtensions": true, "erasableSyntaxOnly": true,
-    "types": ["node"], "skipLibCheck": true
+    "moduleDetection": "legacy", "types": ["node", "qrcode-generator"], "skipLibCheck": true
   },
-  "include": ["*.ts"],
-  "exclude": ["cloudflare.config.ts", "vitest.config.ts"]
+  "include": ["*.ts", "web/*.ts", "relay/*.ts"],
+  "exclude": ["cloudflare.config.ts", "vitest.config.ts", "relay/worker*.ts"]
 }

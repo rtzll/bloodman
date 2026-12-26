@@ -5,7 +5,7 @@ await mkdir('target', { recursive: true })
 const browser = await chromium.launch()
 try {
   const p = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
-  const errors = []
+  const errors: string[] = []
   p.on('pageerror', (e) => errors.push(String(e)))
   await p.addInitScript(() => {
     window.requestAnimationFrame = () => 0
@@ -16,7 +16,7 @@ try {
       if (!!finale !== campaign || $('skip').hidden === campaign) throw Error('unexpected finale')
       for (let j = 0; j < (campaign ? 44 : 11) && mode === 'ending'; j++) {
         loop(last + 110)
-        if (campaign && j === 14 && !(finale?.image?.ink.length > 3000)) throw Error('missing heart print')
+        if (campaign && j === 14 && !((finale?.image?.ink.length ?? 0) > 3000)) throw Error('missing heart print')
         if (j === 2 && !reduce.matches) {
           for (const id of [0, 1]) {
             if (s[2] !== id + 1 && fragments[id].length < 200) throw Error('missing knockout ink')
@@ -24,7 +24,7 @@ try {
         }
       }
       if (!s.every((v, i) => v === frozen[i])) throw Error('ending changed the simulation')
-      if (finale || $('rail').style.opacity || lives[0].children[1].style.transform)
+      if (finale || $('rail').style.opacity || (lives[0].children[1] as SVGElement).style.transform)
         throw Error('stale finale')
     }
   })
@@ -35,7 +35,7 @@ try {
   await p.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
-        writeText: async (text) => {
+        writeText: async (text: string) => {
           window.copiedReplay = text
         },
       },
@@ -43,7 +43,7 @@ try {
   })
   await p.goto(url)
   await p.evaluate(() => document.fonts.ready)
-  const snap = async (label) => {
+  const snap = async (label: string | number) => {
     await p.evaluate(() => draw(0.37))
     await p.screenshot({ path: 'target/arena-' + label + '.png' })
   }
@@ -52,7 +52,7 @@ try {
       await p.evaluate(() => {
         const area = $('arena').getBoundingClientRect()
         return [...$('panel').children].every((el) => {
-          if (el.hidden) return true
+          if (el instanceof HTMLElement && el.hidden) return true
           const rect = el.getBoundingClientRect()
           return (
             rect.top >= area.top &&
@@ -171,7 +171,7 @@ try {
       plant()
       for (let j = 0; j < 180 && mode === 'running'; j++) advance()
       finishHold()
-      return btoa(encodeMatch(rules, saved))
+      return btoa(encodeMatch(rules, saved!))
     })
     assert.deepEqual(await state(), ['over', i, bank])
     assert.equal(await p.textContent('#message h2'), 'CPU wins')
@@ -183,8 +183,8 @@ try {
     assert.equal(link, url + '#watch=' + text)
     await p.keyboard.press('Escape')
     assert.deepEqual(await state(), ['ready', i, bank])
-    assert.equal(await p.evaluate(() => btoa(encodeMatch(rules, saved))), text)
-    assert.equal(await p.evaluate(() => document.activeElement.id), 'start')
+    assert.equal(await p.evaluate(() => btoa(encodeMatch(rules, saved!))), text)
+    assert.equal(await p.evaluate(() => document.activeElement?.id), 'start')
     await p.goto('about:blank')
     await p.goto(link)
     assert.equal(await p.textContent('#start-label'), 'Watch replay')
@@ -209,7 +209,7 @@ try {
     await snap('cleared-' + i)
     assert.deepEqual(await stored(), { arena: next, score: next * 250 })
     assert.equal(await p.textContent('#go'), next ? 'Next arena' : 'Play again')
-    assert((await p.textContent('#message')).includes(next ? names[next] : 'Run complete'))
+    assert((await p.textContent('#message'))?.includes(next ? names[next] : 'Run complete'))
     await p.dispatchEvent('#home', 'click')
     assert.deepEqual(await state(), ['ready', next, next * 250])
     assert.equal(await p.textContent('#start-label'), next ? 'Continue' : 'Play')
@@ -223,7 +223,7 @@ try {
   assert.deepEqual(await finish(), ['over', 1, 2, 250, 3, 250])
   await p.dispatchEvent('#go', 'click')
   assert.deepEqual(await finish(), ['over', 1, 3, 500, 0, 0])
-  assert.match(await p.textContent('#message'), /Final arena cleared/)
+  assert.match(await p.textContent('#message') ?? '', /Final arena cleared/)
   assert.deepEqual(await stored(), { arena: 0, score: 0 })
   for (const skip of ['Enter', 'board', 'skip', 'reduce']) {
     await p.goto(url)
@@ -236,7 +236,7 @@ try {
       advance()
       if (reduce.matches) return finishHold()
       for (let i = 0; i < 38; i++) loop(last + 110)
-      if (!finale.life.style.transform) throw Error('heart never left the board')
+      if (!finale?.life?.style.transform) throw Error('heart never left the board')
     })
     if (skip === 'Enter') await p.keyboard.press('Enter')
     else if (skip !== 'reduce') await p.dispatchEvent('#' + skip, 'click')
@@ -245,7 +245,7 @@ try {
     const cleanup = await p.evaluate(() => [
       !!finale,
       $('rail').style.opacity,
-      lives[0].children[1].style.transform,
+      (lives[0].children[1] as SVGElement).style.transform,
       music.size,
     ])
     assert.deepEqual(cleanup.slice(0, 3), [false, '', ''], skip)
@@ -323,10 +323,10 @@ try {
   await p.goto(url + '&audio')
   const mix = await p.evaluate(async () => {
     setup(new OfflineAudioContext(2, 48000 * 10, 48000))
-    const motifs = []
+    const motifs: number[][] = []
     const emit = play
-    play = (...args) => {
-      if (args[0] === GLASS && args[1] === 0.46) motifs.at(-1).push(args[2])
+    window.play = (...args) => {
+      if (args[0] === GLASS && args[1] === 0.46) motifs.at(-1)!.push(args[2]!)
       return emit(...args)
     }
     for (let i = 0; i < 4; i++) {
@@ -357,8 +357,8 @@ try {
     s[2] = 1
     beginFinale()
     outcome(1)
-    const result = await audio.startRendering()
-    const energy = (channel, from, to) =>
+    const result = await (audio as OfflineAudioContext).startRendering()
+    const energy = (channel: number, from: number, to: number) =>
       result
         .getChannelData(channel)
         .subarray(from * 48000, to * 48000)

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 const host = '127.0.0.1',
   port = 5192
 createServer(async (req, res) => {
-  const path = req.url.split('?')[0]
+  const path = req.url?.split('?')[0]
   if (path !== '/' && path !== '/index.html') {
     res.writeHead(404).end()
     return

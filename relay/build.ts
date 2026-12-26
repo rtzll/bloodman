@@ -9,9 +9,8 @@ import {
   writeRootConfig,
   writeWorkerConfig,
 } from '@cloudflare/build-output-utils'
-import project from '../cloudflare.config.ts'
+import { config } from './config.ts'
 
-const config = project.worker
 const root = process.cwd()
 const bundle = getWorkerBundleDir(root)
 const code = stripTypeScriptTypes(await readFile(config.entrypoint, 'utf8'))
@@ -24,4 +23,4 @@ await writeWorkerConfig({
   config,
   manifest: { type: 'complete', mainModule: 'worker.mjs', modules: { 'worker.mjs': { type: 'esm' } } },
 })
-await writeRootConfig({ root, buildContext: { isPreview: false } })
+await writeRootConfig({ root, buildContext: { mode: 'build', isPreview: false } })

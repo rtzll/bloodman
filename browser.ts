@@ -8,11 +8,11 @@ for (const [browser, width, height, touch] of [
   [webkit, 390, 844, true],
   [webkit, 844, 390, true],
   [chromium, 320, 568, true],
-]) {
+] as const) {
   const b = await browser.launch()
   try {
     const p = await b.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch })
-    const errors = []
+    const errors: string[] = []
     p.on('pageerror', (e) => errors.push(String(e)))
     p.on('request', (req) => {
       if (/^https?:/.test(req.url())) errors.push(req.url())
@@ -20,7 +20,7 @@ for (const [browser, width, height, touch] of [
     await p.goto(url)
     await p.waitForFunction(() => typeof mode !== 'undefined' && mode === 'ready')
     await p.evaluate(() => document.fonts.ready)
-    const image = (label) => p.screenshot({ path: 'target/' + width + '-' + label + '.png' })
+    const image = (label: string) => p.screenshot({ path: 'target/' + width + '-' + label + '.png' })
     const buttons = () =>
       p
         .locator('nav button:visible, #launch button:visible, #panel button:visible')
@@ -37,10 +37,10 @@ for (const [browser, width, height, touch] of [
     ])
     assert(dims[2] <= width && dims[3] <= height, JSON.stringify(dims))
     await p.click('#help')
-    assert.match(await p.textContent('#message'), /Win to advance/)
+    assert.match(await p.textContent('#message') ?? '', /Win to advance/)
     await image('help')
     const inside = await p.evaluate(() => {
-      const bounds = (id) => document.getElementById(id).getBoundingClientRect()
+      const bounds = (id: string) => document.getElementById(id)!.getBoundingClientRect()
       return bounds('message').top >= bounds('arena').top && bounds('go').bottom <= bounds('arena').bottom
     })
     assert(inside, 'help exceeds playfield ' + width)
@@ -56,7 +56,7 @@ for (const [browser, width, height, touch] of [
         frame(loop)
       }
     })
-    const step = async (direction, key, tile) => {
+    const step = async (direction: number, key: string, tile: number) => {
       if (touch) await p.tap(`[data-dir="${direction}"]`)
       else await p.keyboard.press(key)
       const state = await p.evaluate(() => {
@@ -85,9 +85,9 @@ for (const [browser, width, height, touch] of [
     await image('paused')
     assert(
       await p.evaluate(() => {
-        const area = (id) => document.getElementById(id).getBoundingClientRect()
-        const exact = (id) =>
-          ['left', 'right', 'top', 'bottom'].every((edge) => area(id)[edge] === area('board')[edge])
+        const area = (id: string) => document.getElementById(id)!.getBoundingClientRect()
+        const exact = (id: string) =>
+          (['left', 'right', 'top', 'bottom'] as const).every((edge) => area(id)[edge] === area('board')[edge])
         return exact('panel') && exact('rail')
       }),
       'the overlay and frame must cover the whole canvas',
@@ -127,9 +127,9 @@ for (const [browser, width, height, touch] of [
     await p.evaluate(() => {
       window.taps = []
       const emit = play
-      play = (...args) => {
+      window.play = (...args) => {
         window.taps.push(args)
-        emit(...args)
+        return emit(...args)
       }
     })
     for (let i = 0; i < 4; i++) {
@@ -164,7 +164,7 @@ for (const [browser, width, height, touch] of [
       assert(duration >= target && duration <= target + 0.12)
     }
     await finish()
-    assert.deepEqual(await p.evaluate(() => [s[2], saved.length, $('go').textContent]), [2, 1, 'Retry Pulse'])
+    assert.deepEqual(await p.evaluate(() => [s[2], saved?.length, $('go').textContent]), [2, 1, 'Retry Pulse'])
     assert.deepEqual(await buttons(), ['home', 'sound', 'go', 'watch'])
     await image('over')
     const original = await p.evaluate(() => [...s, best])
@@ -206,7 +206,7 @@ for (const [browser, width, height, touch] of [
     // overlapping keys. A longer release, a stop or a reversal must win.
     assert.deepEqual(
       await p.evaluate(() => {
-        const run = (gap, next, ticks) => {
+        const run = (gap: number, next: number, ticks: number) => {
           reset()
           change('running')
           press('ArrowRight', 2)
@@ -251,7 +251,7 @@ for (const [browser, width, height, touch] of [
     await p.evaluate(() => reset())
     const result = await p.evaluate(() => {
       change('running')
-      const run = (d, n, drop = false) => {
+      const run = (d: number, n: number, drop = false) => {
         if (d) press('test', d)
         if (drop) plant()
         for (let i = 0; i < n; i++) advance()
@@ -351,13 +351,13 @@ for (const [browser, width, height, touch] of [
       const width = board.canvas.width
       const blit = board.drawImage
       let images = 0
-      board.drawImage = function (...args) {
+      board.drawImage = function (...args: unknown[]) {
         images++
-        blit.apply(this, args)
+        Reflect.apply(blit, this, args)
       }
       advanceIntro(0.91)
       draw(0.91)
-      delete board.drawImage
+      Reflect.deleteProperty(board, 'drawImage')
       return [width, images, s[0]]
     })
     assert.equal(intro[0], touch ? 912 : 1824)
@@ -379,16 +379,17 @@ for (const [browser, width, height, touch] of [
   }
 }
 
-async function checkStick(p, image, testMultiTouch) {
+async function checkStick(p: import("playwright").Page, image: (label: string) => Promise<Buffer>, testMultiTouch: boolean) {
   await p.evaluate(() => {
     reset()
     change('running')
     draw(0)
   })
   const pad = await p.locator('#pad').boundingBox()
+  assert(pad)
   const x = Math.round(pad.x + pad.width / 2)
   const y = Math.round(pad.y + pad.height / 2)
-  const move = async (dx, dy, expected) => {
+  const move = async (dx: number, dy: number, expected: number) => {
     await p.mouse.move(x + dx, y + dy)
     assert.equal(await p.evaluate(() => readControls()[0]), expected, 'steer ' + dx + ', ' + dy)
   }
@@ -410,8 +411,9 @@ async function checkStick(p, image, testMultiTouch) {
   // Two touch points through Chromium's input pipeline. A second
   // finger can plant while the first one moves, then cancellation stops it.
   const input = await p.context().newCDPSession(p)
-  const touch = (type, ...touchPoints) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', ...touchPoints: {id: number; x: number; y: number}[]) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
   const button = await p.locator('#plant').boundingBox()
+  assert(button)
   const thumb = { id: 1, x: x + 24, y }
   await touch('touchStart', { id: 1, x, y })
   await touch('touchMove', thumb)

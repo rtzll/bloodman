@@ -5,15 +5,15 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
     "test": "node test.ts && node steering-test.ts",
-    "test:browser": "node browser.mjs && node arenas.mjs",
+    "test:browser": "node browser.ts && node arenas.ts",
     "check:relay": "tsc && vitest run",
-    "build:online": "node pack.mjs && node relay/site.mjs",
-    "dev": "npm run build:online && node relay/dev.mjs",
+    "build:online": "node pack.ts && node relay/site.ts",
+    "dev": "npm run build:online && node relay/dev.ts",
     "dev:lan": "npm run dev -- --lan",
-    "build": "npm run build:online && node relay/build.mjs",
+    "build": "npm run build:online && node relay/build.ts",
     "check:package": "npm run build && cf deploy --prebuilt --dry-run",
     "deploy": "cf deploy --prebuilt",
-    "test:online": "npm run build:online && node relay/browser.mjs"
+    "test:online": "npm run build:online && node relay/browser.ts"
   },
   "devDependencies": {
     "@cloudflare/build-output-utils": "1.0.5",

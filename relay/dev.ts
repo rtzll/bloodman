@@ -5,10 +5,10 @@ import { networkInterfaces } from 'node:os'
 import { stripTypeScriptTypes } from 'node:module'
 import { Miniflare } from 'miniflare'
 
-import project from '../cloudflare.config.ts'
-const { name, compatibilityDate, env, assets, exports, entrypoint } = project.worker
+import { config } from './config.ts'
+const { name, compatibilityDate, env, assets, exports, entrypoint } = config
 const code = stripTypeScriptTypes(readFileSync(entrypoint, 'utf8'))
-export function localRelay(port, host = '127.0.0.1') {
+export function localRelay(port: number, host = '127.0.0.1') {
   return new Miniflare({
     host,
     port,
@@ -32,11 +32,11 @@ function lanAddress() {
     .flat()
     .filter(
       (ip) =>
-        ip.family === 'IPv4' &&
+        ip && ip.family === 'IPv4' &&
         !ip.internal &&
         /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(ip.address),
     )
-    .map((ip) => ip.address)
+    .map((ip) => ip!.address)
   if (addresses.length !== 1) {
     throw Error(
       'Choose your Wi-Fi address with HOST=<private IPv4> npm run dev. Found: ' +

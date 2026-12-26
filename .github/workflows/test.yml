@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - name: Check that the offline page matches the shipped Wasm and browser sources
         run: |
-          node pack.mjs
+          node pack.ts
           git diff --exit-code -- index.html
       - run: npm run typecheck
       - run: npm test

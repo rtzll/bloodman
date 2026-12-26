@@ -169,11 +169,11 @@ function installDuel() {
       clearTimeout(deadline)
       change('link')
       show('Reconnecting', 'Waiting for both drops to return…', 'wait')
-      deadline = setTimeout(() => stop('Connection lost'), 15000)
+      deadline = window.setTimeout(() => stop('Connection lost'), 15000)
     }
     function scheduleRetry() {
       clearTimeout(retry)
-      if (!document.hidden) retry = setTimeout(connect, 650)
+      if (!document.hidden) retry = window.setTimeout(connect, 650)
     }
     function interrupt() {
       wait()
@@ -194,7 +194,7 @@ function installDuel() {
       route.protocol = route.protocol === 'https:' ? 'wss:' : 'ws:'
       const ws = new WebSocket(route, ['bloodman', rules, key, ...(ticket ? [ticket] : [])])
       socket = ws
-      handshake = setTimeout(() => stop('Relay unavailable'), 8000)
+      handshake = window.setTimeout(() => stop('Relay unavailable'), 8000)
       ws.onmessage = (event) => {
         if (disposed || ws !== socket || ws.readyState !== WebSocket.OPEN) return
         try {
@@ -277,7 +277,7 @@ function installDuel() {
               waiting.textContent = 'Syncing…'
               waiting.hidden = false
             }
-            deadline = setTimeout(interrupt, 4000)
+            deadline = window.setTimeout(interrupt, 4000)
           }
           transmit('sync', a, a === round ? timeline?.tick ?? 0 : 0)
           return

@@ -1,26 +1,26 @@
-import { chromium, webkit } from 'playwright'
+import { chromium, webkit, type Page } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
-import { localRelay } from './dev.mjs'
+import { localRelay } from './dev.ts'
 import project from '../cloudflare.config.ts'
 
 // Only an explicit manual smoke test opens two real, short-lived invitations.
 const live = process.argv.includes('--live')
 const paintOnDemand = !live && process.argv.includes('--paint-on-demand')
 const relay = live ? null : localRelay(0)
-const url = live ? `https://${project.worker.domains[0]}/` : (await relay.ready).href
+const url = live ? `https://${project.worker.domains[0]}/` : (await relay!.ready).href
 const desk = await chromium.launch()
 const phone = await webkit.launch()
-const errors = []
+const errors: string[] = []
 const timeout = { timeout: 14000 }
 await mkdir('target', { recursive: true })
 const red = await desk.newPage({ viewport: { width: 1280, height: 800 } })
 const white = await phone.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 const both = [red, white]
-const photo = (page, slug) => page.screenshot({ path: 'target/pair-' + slug + '.png' })
-async function wait(page, state) {
+const photo = (page: Page, slug: string) => page.screenshot({ path: 'target/pair-' + slug + '.png' })
+async function wait(page: Page, state: string) {
   await page.waitForFunction((modeToWaitFor) => mode === modeToWaitFor, state, timeout)
 }
 try {
@@ -40,13 +40,13 @@ try {
     await p.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
         value: {
-          writeText: async (text) => {
+          writeText: async (text: string) => {
             window.copied = text
           },
         },
       })
       window.WebSocket = class extends WebSocket {
-        constructor(...args) {
+        constructor(...args: ConstructorParameters<typeof WebSocket>) {
           super(...args)
           window.peerSocket = this
         }
@@ -55,7 +55,7 @@ try {
   }
   await white.addInitScript(() => {
     Object.defineProperty(navigator, 'share', {
-      value: async ({ url }) => {
+      value: async ({ url }: { url: string }) => {
         window.sharedUrl = url
       },
     })
@@ -76,7 +76,7 @@ try {
   if (!live) {
     assert.equal(await white.isVisible('#qr'), false)
     assert.equal(await white.isVisible('#share'), false)
-    assert.match(await white.textContent('#invite-detail'), /on this device/)
+    assert.match(await white.textContent('#invite-detail') ?? '', /on this device/)
     // Exercise the LAN layout without exposing the relay on the local network.
     await white.evaluate(() => showInviteOptions('192.168.1.23'))
   }
@@ -91,9 +91,9 @@ try {
     await white.setViewportSize({ width, height })
     await photo(white, 'host-' + width)
     const fits = await white.evaluate(() => {
-      const dialog = document.querySelector('dialog')
-      const q = document.querySelector('#qr').getBoundingClientRect()
-      const btn = document.querySelector('#duplicate').getBoundingClientRect()
+      const dialog = $('invite')
+      const q = $('qr').getBoundingClientRect()
+      const btn = $('duplicate').getBoundingClientRect()
       return (
         dialog.scrollHeight <= dialog.clientHeight + 1 &&
         q.width >= 165 &&
@@ -118,9 +118,9 @@ try {
   assert.match(invitation, /#duel=[0-9a-f]{32}\.[0-9a-f]{32}$/)
   await red.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') })
   const decoded = await red.evaluate(() => {
-    const canvas = document.getElementById('qr')
+    const canvas = $('qr')
     const { width, height } = canvas
-    const data = canvas.getContext('2d').getImageData(0, 0, width, height)
+    const data = canvas.getContext('2d')!.getImageData(0, 0, width, height)
     return window.jsQR(data.data, width, height)?.data
   })
   assert.equal(decoded, invitation)
@@ -137,7 +137,7 @@ try {
     for (const p of both) {
       await p.evaluate(() => {
         const paint = draw
-        draw = (t) => {
+        window.draw = (t) => {
           if (mode !== 'running') paint(t)
         }
         window.paintBoard = () => paint(clock)
@@ -166,6 +166,7 @@ try {
   // Hold the stick toward the outside wall through the start signal.
   // White must get that input on the first tick and stay on the spawn tile.
   const pad = await white.locator('#pad').boundingBox()
+  assert(pad)
   await white.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2)
   await white.mouse.down()
   await white.mouse.move(pad.x + pad.width * 0.8, pad.y + pad.height / 2)
@@ -195,8 +196,8 @@ try {
   // packet order, including the relay's hold, until the route clears.
   await red.evaluate(() => {
     const ws = window.peerSocket
-    const deliver = ws.onmessage
-    const delayed = []
+    const deliver = ws.onmessage!.bind(ws)
+    const delayed: MessageEvent[] = []
     ws.onmessage = (e) => delayed.push(e)
     window.restoreDelivery = () => {
       ws.onmessage = deliver
@@ -220,21 +221,21 @@ try {
   // the old close handshake. Withhold the event to make this deterministic.
   await red.evaluate(() => {
     window.oldSocket = window.peerSocket
-    window.lateClose = window.oldSocket.onclose
+    window.lateClose = window.oldSocket.onclose!.bind(window.oldSocket)
     window.oldSocket.onclose = null
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await wait(white, 'link')
   await red.evaluate(() => {
-    delete document.hidden
+    Reflect.deleteProperty(document, 'hidden')
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await red.waitForFunction(() => window.peerSocket !== window.oldSocket && mode === 'running', null, {
     timeout: 5000,
   })
   await wait(white, 'running')
-  await red.evaluate(() => window.lateClose({ code: 1006 }))
+  await red.evaluate(() => window.lateClose(new CloseEvent('close', { code: 1006 })))
   assert.equal(await red.evaluate(() => mode), 'running')
   console.log('Resumed both players before the stale socket finished closing')
   await white.evaluate(() => {
@@ -263,7 +264,7 @@ try {
   const snapshots = await Promise.all(
     both.map((p) => p.evaluate(() => [s[0], s[2], localStorage.bloodmanReplay, localStorage.bloodmanArena])),
   )
-  assert.deepEqual(...snapshots)
+  assert.deepEqual(snapshots[0], snapshots[1])
   assert.equal(snapshots[0][1], 1)
   assert.equal(snapshots[0][3], undefined)
   assert.equal(await red.textContent('.preview'), 'You 1 – 0 Friend')
@@ -273,7 +274,7 @@ try {
   assert(replay.includes('#watch=') && !replay.includes('duel='))
   await red.click('#go')
   await white.waitForFunction(
-    () => document.getElementById('go').textContent === 'Accept rematch',
+    () => $('go').textContent === 'Accept rematch',
     null,
     timeout,
   )
@@ -282,31 +283,31 @@ try {
   for (const p of both) {
     await p.evaluate(() => {
       const ws = window.peerSocket
-      const deliver = ws.onmessage
-      const packets = []
+      const deliver = ws.onmessage!.bind(ws)
+      const packets: MessageEvent[] = []
       const emit = play
-      const sounds = []
+      const sounds: string[] = []
       window.cues = () => [...walks, ...sounds]
       ws.onmessage = (e) => {
         const [op, , , , resuming] = JSON.parse(e.data)
         if (op === 'keys') return packets.push(e)
         deliver(e)
         if (op !== 'go' || resuming) return
-        play = (kind, ...args) => {
+        window.play = (kind, ...args) => {
           if (kind === STOP || kind === PLANT) sounds.push(kind === STOP ? 'click' : 'drop')
           return emit(kind, ...args)
         }
-        press('step', friend.seat ? 4 : 2)
+        press('step', friend!.seat ? 4 : 2)
         releaseDirection('step')
-        if (!friend.seat) plant()
+        if (!friend!.seat) plant()
         // Snapshot and release on this client's twelfth tick. Waiting for
         // Playwright to visit both pages can trigger a real sync barrier.
         const tick = advance
-        advance = () => {
+        window.advance = () => {
           tick()
           if (s[0] !== 12) return
           window.predictedCues = window.cues()
-          advance = tick
+          window.advance = tick
           ws.onmessage = deliver
           for (const packet of packets) deliver(packet)
         }

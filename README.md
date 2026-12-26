@@ -10,7 +10,7 @@ A one-hit arcade duel written in [Blood](https://blood-lang.org/). Outplay the C
 
 ## Play offline
 
-Download [index.html](index.html) with **Download raw file** and open it in a browser. The game, font and sound are all inside. If you have the source, you can also run `node serve.mjs` and open [localhost](http://127.0.0.1:5192/).
+Download [index.html](index.html) with **Download raw file** and open it in a browser. The game, font and sound are all inside. If you have the source, you can also run `node serve.ts` and open [localhost](http://127.0.0.1:5192/).
 
 **You’re red.** Trap the white drop in a blast and get behind a pillar before it goes off. A bright blast ends the round. The dark stains are safe. Win once to move on. Lose or draw and you can retry the same arena.
 
@@ -52,7 +52,7 @@ The [WebAssembly module](web/duel.wasm) is checked in. To repack the page and te
 
 ```sh
 npm ci
-node pack.mjs
+node pack.ts
 npm test
 npx playwright install --only-shell chromium webkit
 npm run test:browser

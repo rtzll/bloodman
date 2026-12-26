@@ -4,7 +4,7 @@
 
 ## Try a chain reaction
 
-From the project root, run `node serve.mjs` and open [the demo board](http://127.0.0.1:5192/?seed=1&arena=pulse). Move two squares right and plant a drop. Move two down and plant another. Go two left and one up to hide behind the gray block. The first drop will set off the second, opening three crates. Each link gets a rising note and up to 100 ms before it bursts. A shorter fuse always wins. Once the bright blast fades, walk back up and collect the double chevron in the top row. Plant a fresh drop, step left and walk right into it to kick it down the lane.
+From the project root, run `node serve.ts` and open [the demo board](http://127.0.0.1:5192/?seed=1&arena=pulse). Move two squares right and plant a drop. Move two down and plant another. Go two left and one up to hide behind the gray block. The first drop will set off the second, opening three crates. Each link gets a rising note and up to 100 ms before it bursts. A shorter fuse always wins. Once the bright blast fades, walk back up and collect the double chevron in the top row. Plant a fresh drop, step left and walk right into it to kick it down the lane.
 
 Bright plus signs mark the blast path up to 300 ms in advance. The [Blood forecast](../engine/warning.blood) follows rolling drops, currents and chain reactions. A kick can change the path at the last moment. The warning itself is harmless.
 
@@ -139,7 +139,7 @@ The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draw
 
 The Worker serves the game and its share card. The game opens same-origin WebSockets under `/duels/`. To host your own copy, set the Worker name and domain in [cloudflare.config.ts](../cloudflare.config.ts) to your own before building. Run `npm run check:package` to prepare and inspect the bundle. After checking your Cloudflare account and domain, `npm run deploy` publishes that bundle.
 
-To check a deployment you control, run `node relay/browser.mjs --live`. This opens two real invitations on the configured domain and tests a complete duel, reconnect, rematch and replay. The default tests keep all play local.
+To check a deployment you control, run `node relay/browser.ts --live`. This opens two real invitations on the configured domain and tests a complete duel, reconnect, rematch and replay. The default tests keep all play local.
 
 ## Testing and capture
 
@@ -152,4 +152,4 @@ Blood advances one tick at 60 Hz. A recording stores the arena, starting score, 
 
 Run `just browser` and `just arenas` after installing the browsers in the [build instructions](../README.md#build-and-test). Screenshots go to `target/`. Phone checks use emulated viewports.
 
-With Chromium, FFmpeg and Gifsicle installed, `just demo` records the opening chain and kick on Pulse seed 1. The [capture script](../demo.mjs) drives the engine at 60 Hz, renders every second tick and mixes the same events into 48 kHz stereo. It writes a six-second clip to `target/demo.mp4` and a loop to `target/demo.gif`. The [20-second trailer](demo.mp4) is a separate edit.
+With Chromium, FFmpeg and Gifsicle installed, `just demo` records the opening chain and kick on Pulse seed 1. The [capture script](../demo.ts) drives the engine at 60 Hz, renders every second tick and mixes the same events into 48 kHz stereo. It writes a six-second clip to `target/demo.mp4` and a loop to `target/demo.gif`. The [20-second trailer](demo.mp4) is a separate edit.

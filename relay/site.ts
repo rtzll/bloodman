@@ -3,7 +3,7 @@
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { transformSync } from 'esbuild'
 import project from '../cloudflare.config.ts'
-const read = (path) => readFileSync(path, 'utf8')
+const read = (path: string) => readFileSync(path, 'utf8')
 // Invitations and replays all share one card. Never put a room or replay in a preview.
 const url = `https://${project.worker.domains[0]}/`
 const description = 'One life. Four arenas. Play against the CPU or someone you used to call a friend.'
