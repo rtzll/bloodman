@@ -5,7 +5,7 @@ const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').s
 export const engineFile = 'duel-' + build + '.wasm'
 // This refactor matches the previous engine tick for tick. Keep replay links
 // and duel handshakes compatible. Other binaries get their own rules ID.
-const rules = build === 'a9b1df3ac5f4c578' ? '9fc9774cbef5d3aa' : build
+const rules = build === '7cc00319f2cfc7e0' ? '9fc9774cbef5d3aa' : build
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 

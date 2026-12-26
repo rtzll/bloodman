@@ -9,12 +9,23 @@ test "early replays keep the classic rival in every arena" {
     }
 }
 
+test "a clear shot takes priority over a crate on another ray" {
+    let s = fixture()
+    assert target(s, 82, 82) is .Player
+    assert target(s, 82, 16) is .Clear
+    s[TILE + 67] = 2
+    assert target(s, 82, 52) is .Crate
+    assert target(s, 82, 84) is .Player
+    s[TILE + 83] = 1
+    assert target(s, 82, 84) is .Crate
+}
+
 test "Trickster aims upstream where a standing shot would miss" {
     let s = fixture()
     start_arena(mut s,1,VEIN,0)
     for p: u64 in 48..56 { s[TILE+p] = 0 }
     s[YOU] = 55
-    assert target(s,48,55)!=100 && ambush(s,48,55)
+    assert !(target(s, 48, 55) is .Player) && ambush(s, 48, 55)
     s[TILE+51] = 2
     assert !ambush(s,48,55)
 }

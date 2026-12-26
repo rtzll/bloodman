@@ -69,22 +69,25 @@ priv fn ahead(s: [i32]) -> u64 {
     if open(s,next) && s[FIRE+next]==0 { next } else { q }
 }
 
-priv fn target(s: [i32], p: u64, prey: u64) -> i32 {
-    if p==prey { return 100 }
-    let boxes = 0i32
+@derive(Copy)
+priv enum Target { Clear, Crate, Player }
+
+priv fn target(s: [i32], p: u64, prey: u64) -> Target {
+    if p == prey { return .Player }
+    let hit: Target = .Clear
     for d: i32 in 1..5 {
         let q = p
         for _ in 0..range(s,CPU) {
             q = step(q,d)
             if s[TILE+q]==1 { break }
             if s[TILE+q]==2 {
-                boxes += 1
+                hit = .Crate
                 break
             }
-            if q==prey { return 100 }
+            if q == prey { return .Player }
         }
     }
-    boxes
+    hit
 }
 
 // The Trickster can fire from upstream. Project along the open current
@@ -98,7 +101,7 @@ priv fn downstream(s: [i32], p: u64, prey: u64) -> bool {
         if !open(s,next) || s[FIRE+next]>0 || next==prey { break }
         q = next
     }
-    q!=p && target(s,q,prey)==100
+    q != p && target(s, q, prey) is .Player
 }
 
 priv fn ambush(s: [i32], p: u64, prey: u64) -> bool {
@@ -106,7 +109,7 @@ priv fn ambush(s: [i32], p: u64, prey: u64) -> bool {
     if kind is .Trickster { return downstream(s,p,prey) }
     if kind is .Hunter | .Executioner {
         let exit = ahead(s)
-        return exit!=prey && target(s,p,exit)==100
+        return exit != prey && target(s, p, exit) is .Player
     }
     false
 }
@@ -134,9 +137,8 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
         let n = depth[p]
         if danger[p]==0 && n>0 && margin(s,p)>15*n+reserve {
             if flee { return first[p] }
-            let chance = target(s,p,prey)
             let value = 0-7*distance(p,prey)-4*n
-            if chance==100 { value += 26 }
+            if target(s, p, prey) is .Player { value += 26 }
             if kind is .Rookie && distance(p,prey)<=1 { value -= 14 }
             if kind is .Trickster && s[DROP+p]==KICK && s[CPU+4]==0 { value += 48 }
             if ambush(s,p,prey) { value += if kind is .Hunter { 39 } else { 29 } }
@@ -243,9 +245,12 @@ priv fn think(mut s: [i32]) {
         walk(mut s,CPU,kick)
         return
     }
-    let chance = target(s,p,prey)
-    let near = distance(p,prey)<=3
-    if chance==100 || (!near && chance>0) || ambush(s,p,prey) {
+    let aim = match target(s, p, prey) {
+        .Player => true,
+        .Crate => distance(p, prey) > 3,
+        .Clear => false,
+    }
+    if aim || ambush(s, p, prey) {
         if attack(mut s,p) { return }
     }
     let d = route(s,danger,false)
