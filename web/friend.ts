@@ -143,7 +143,7 @@ function installDuel() {
     // Only the local step and button click can play before confirmation.
     // Key by tick so repeating a prediction never repeats either sound.
     const heard = new Map<number, Heard>()
-    const transmit = (...data: unknown[]) => {
+    const transmit = (...data: PlayerMessage) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
     }
     const dispose = () => {
@@ -198,7 +198,9 @@ function installDuel() {
       ws.onmessage = (event) => {
         if (disposed || ws !== socket || ws.readyState !== WebSocket.OPEN) return
         try {
-          receive(...JSON.parse(event.data))
+          const packet = readRelay(event.data)
+          if (!packet) return stop('Out of sync')
+          receive(...packet)
         } catch (error) {
           console.error(error)
           stop('Out of sync')

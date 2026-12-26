@@ -14,6 +14,7 @@ test:
     node test.ts
     node steering-test.ts
     node replay-test.ts
+    node protocol-test.ts
     node pair-test.ts
     node network-test.ts
     node simulate.ts 32

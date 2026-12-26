@@ -12,7 +12,7 @@ export function script(name: string) {
 
 function libraries(online: boolean) {
   const sources = ['replay', 'steering']
-  if (online) sources.push('pair')
+  if (online) sources.push('pair', 'protocol')
   const result = buildSync({
     stdin: {
       contents: sources.map((name) => "export * from './web/" + name + ".ts'").join('\n'),
@@ -50,7 +50,7 @@ export function gamePage(online = false) {
         'const rules="' + build + '";',
         libraries(online),
         'const {stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
-        online ? 'const {DuelSeries,PairTimeline,startWait} = Bloodman;' : '',
+        online ? 'const {DuelSeries,PairTimeline,startWait,readRelay} = Bloodman;' : '',
         'const binary="' + data('web/duel.wasm') + '";',
         'const foley="' + data('assets/foley.pcm') + '";',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(

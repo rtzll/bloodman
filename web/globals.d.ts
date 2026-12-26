@@ -5,9 +5,9 @@ declare const rules: string, binary: string, foley: string
 declare const { stateWords, maxTicks, newRound, recordInput, playback, finishRound, previousRules, encodeMatch, decodeMatch }: typeof import('./replay.ts')
 declare const { StickIntent }: typeof import('./steering.ts')
 declare const { DuelSeries, PairTimeline, startWait }: typeof import('./pair.ts')
-type RelayMessage = ['seat', number] | ['sync', number, number, boolean, boolean | 'hold']
-  | ['go', number, number, number, boolean, number[]?] | ['keys', number, number, string]
-  | ['echo', number, number] | ['wait'] | ['done'] | ['again']
+type RelayMessage = import('./protocol.ts').RelayMessage
+type PlayerMessage = import('./protocol.ts').PlayerMessage
+declare const { readRelay }: typeof import('./protocol.ts')
 interface FriendSession {
   seat: number
   dialog: HTMLDialogElement

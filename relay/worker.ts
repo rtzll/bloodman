@@ -1,3 +1,4 @@
+import { readPlayer, type RelayMessage, type Invitation } from '../web/protocol.ts'
 import { DurableObject } from 'cloudflare:workers'
 
 interface Env {
@@ -31,8 +32,7 @@ const secret = /^[0-9a-f]{32}$/
 const version = /^[0-9a-f]{16}$/
 const board = () => crypto.getRandomValues(new Uint16Array(1))[0]
 const deny = (status = 403) => new Response(null, { status })
-const ticks = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 5100
-const send = (socket: WebSocket, ...data: unknown[]) => socket.send(JSON.stringify(data))
+const send = (socket: WebSocket, ...data: RelayMessage) => socket.send(JSON.stringify(data))
 const seat = (socket: WebSocket): Seat => socket.deserializeAttachment()
 
 export default {
@@ -59,7 +59,9 @@ export default {
       if (!version.test(rules)) return deny(400)
       const room = id()
       const credentials = await rooms.getByName(room).book(rules)
-      return Response.json({ room, ...credentials }, { headers: { 'cache-control': 'no-store' } })
+      return Response.json({ room, ...credentials } satisfies Invitation, {
+        headers: { 'cache-control': 'no-store' },
+      })
     }
     return rooms.getByName(name).fetch(req)
   },
@@ -156,14 +158,17 @@ export class Duel extends DurableObject<Env> {
     this.schedule(room, 180_000)
     const sockets = this.sockets()
     const seats = sockets.map(seat).sort((a, b) => a.id - b.id)
-    const timing = seats.every((a) => a.samples) ? [seats.map((a) => a.rtt)] : []
+    const timing: [number, number] | undefined = seats.every((a) => a.samples)
+      ? [seats[0].rtt, seats[1].rtt]
+      : undefined
     for (const ws of sockets) {
       const a = seat(ws)
       a.next = offset
       a.finish = ''
       a.rematch = false
       ws.serializeAttachment(a)
-      send(ws, 'go', room.round, room.seed, offset, reconnect, ...timing)
+      if (timing) send(ws, 'go', room.round, room.seed, offset, reconnect, timing)
+      else send(ws, 'go', room.round, room.seed, offset, reconnect)
     }
   }
 
@@ -176,16 +181,11 @@ export class Duel extends DurableObject<Env> {
       a.count = 0
     }
     const reject = () => this.end('Invalid input')
-    if (++a.count > 96 || typeof message !== 'string' || message.length > 96) return reject()
-    let data
-    try {
-      data = JSON.parse(message)
-    } catch {
-      return reject()
-    }
-    if (!Array.isArray(data)) return reject()
+    if (++a.count > 96) return reject()
+    const data = readPlayer(message)
+    if (!data) return reject()
     const [op, round, at, arg] = data
-    if (op === 'leave' && data.length === 1) return this.end('Player left')
+    if (op === 'leave') return this.end('Player left')
     ws.serializeAttachment(a)
     const peer = this.sockets().find((other) => seat(other).id !== a.id)
     // Ignore commands already in transit when a connection disappears.
@@ -199,7 +199,7 @@ export class Duel extends DurableObject<Env> {
       // Time three immediate echoes during the intro. Keep the quickest so
       // rendering a slow frame cannot give one player a lasting head start.
       if (op === 'echo' && !room.reconnect && a.synced < 0) {
-        if (data.length !== 3 || at !== a.samples || a.samples >= 3) return reject()
+        if (at !== a.samples || a.samples >= 3) return reject()
         const now = Date.now()
         const ms = Math.max(0, now - a.probeAt)
         a.rtt = a.samples ? Math.min(a.rtt, ms) : ms
@@ -209,8 +209,7 @@ export class Duel extends DurableObject<Env> {
         if (a.samples < 3) send(ws, 'echo', room.round, a.samples)
         return
       }
-      if (op !== 'sync' || data.length !== 3 || !ticks(at) || (!room.reconnect && at !== 0) || a.synced >= 0)
-        return reject()
+      if (op !== 'sync' || (!room.reconnect && at !== 0) || a.synced >= 0) return reject()
       if (room.reconnect) {
         a.rtt = Math.max(0, Date.now() - a.probeAt)
         a.samples = 1
@@ -221,7 +220,7 @@ export class Duel extends DurableObject<Env> {
       return
     }
     if (room.phase === 'done') {
-      if (op !== 'again' || data.length !== 2 || a.rematch) return reject()
+      if (op !== 'again' || a.rematch) return reject()
       a.rematch = true
       ws.serializeAttachment(a)
       if (b.rematch) {
@@ -233,25 +232,19 @@ export class Duel extends DurableObject<Env> {
     }
     // A long gap on an open socket uses the same ordered barrier as a
     // reconnect. Do not rewind a result already submitted by either seat.
-    if (op === 'hold' && data.length === 2) {
+    if (op === 'hold') {
       if (a.finish || b.finish) return
       room.reconnect = true
       this.sync(room, true)
       return
     }
-    if (a.finish || data.length !== 4 || !ticks(at)) return reject()
-    if (op === 'keys' && typeof arg === 'string' && /^[0-48-9abc]{1,6}$/.test(arg) && at === a.next) {
+    if (a.finish) return reject()
+    if (op === 'keys' && at === a.next) {
       a.next += arg.length
       if (a.next > 5100 || a.next > b.next + 36) return reject()
       ws.serializeAttachment(a)
       send(peer, 'keys', round, at, arg)
-    } else if (
-      op === 'end' &&
-      at > 0 &&
-      at <= Math.min(a.next, b.next) &&
-      typeof arg === 'string' &&
-      /^[a-f0-9]{8}$/.test(arg)
-    ) {
+    } else if (op === 'end' && at > 0 && at <= Math.min(a.next, b.next)) {
       a.finish = at + '-' + arg
       ws.serializeAttachment(a)
       if (b.finish) {

@@ -1,19 +1,18 @@
 // cf consumes a prebuilt Worker, the game page and its share card. There is
 // deliberately no Wasm module in the server manifest.
-import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { stripTypeScriptTypes } from 'node:module'
 import {
   getWorkerBundleDir,
   writeAssets,
   writeRootConfig,
   writeWorkerConfig,
 } from '@cloudflare/build-output-utils'
-import { config } from './config.ts'
+import { config, workerSource } from './config.ts'
 
 const root = process.cwd()
 const bundle = getWorkerBundleDir(root)
-const code = stripTypeScriptTypes(await readFile(config.entrypoint, 'utf8'))
+const code = workerSource()
 await mkdir(bundle, { recursive: true })
 await writeFile(join(bundle, 'worker.mjs'), code)
 const assets = new Set(['index.html', 'preview.jpg'])

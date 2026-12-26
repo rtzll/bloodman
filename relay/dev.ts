@@ -1,13 +1,11 @@
 // Same Worker, Durable Object and static assets as the hosted build.
 // Keep all traffic on loopback unless a LAN address is explicitly requested.
-import { readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
-import { stripTypeScriptTypes } from 'node:module'
 import { Miniflare } from 'miniflare'
 
-import { config } from './config.ts'
-const { name, compatibilityDate, env, assets, exports, entrypoint } = config
-const code = stripTypeScriptTypes(readFileSync(entrypoint, 'utf8'))
+import { config, workerSource } from './config.ts'
+const { name, compatibilityDate, env, assets, exports } = config
+const code = workerSource()
 export function localRelay(port: number, host = '127.0.0.1') {
   return new Miniflare({
     host,
