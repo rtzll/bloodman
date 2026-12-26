@@ -1,3 +1,23 @@
+// Round IDs on the wire keep increasing across series. A reconnect can
+// prepare the same round again, but only a matched pair of checksums scores.
+export class DuelSeries {
+  length = 10
+  wins = [0, 0]
+  confirmed = -1
+  start(round) {
+    this.number = (round % this.length) + 1
+    if (this.number === 1 && round > this.confirmed) this.wins.fill(0)
+  }
+  finish(round, winner) {
+    if (round !== this.confirmed + 1) return
+    this.confirmed = round
+    if (winner !== 3) this.wins[winner - 1]++
+  }
+  get last() {
+    return this.number === this.length
+  }
+}
+
 // Only align the first tick. Each browser measures time on its own clock.
 // A noisy or asymmetric route cannot hold the faster seat for over 100 ms.
 export function startWait(seat, rtts) {

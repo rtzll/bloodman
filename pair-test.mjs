@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { PairTimeline } from './web/pair.mjs'
+import { DuelSeries, PairTimeline } from './web/pair.mjs'
 import { stateWords, encodeMatch, decodeMatch, newRound, finishRound } from './web/replay.mjs'
+
+const series = new DuelSeries()
+for (let round = 0; round < 20; round++) {
+  series.start(round)
+  series.start(round) // reconnect
+  assert.equal(series.last, round % 10 === 9)
+  if (round % 10 === 0) assert.deepEqual(series.wins, [0, 0])
+  const winner = round < 10 ? (round % 3) + 1 : 2
+  series.finish(round, winner)
+  series.finish(round, winner)
+  if (round === 9) assert.deepEqual(series.wins, [4, 3])
+}
+assert.deepEqual(series.wins, [0, 10])
+assert.deepEqual(new DuelSeries().wins, [0, 0])
 
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function device() {

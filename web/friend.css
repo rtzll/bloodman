@@ -1,3 +1,18 @@
+.wins {
+  display: inline-flex;
+  margin-left: 0.6em;
+  gap: 0.14em;
+  color: var(--white);
+}
+#human .wins {
+  color: var(--red);
+}
+.wins svg {
+  height: 0.85em;
+}
+.paired .identity b {
+  white-space: nowrap;
+}
 .watching #challenge {
   display: none;
 }

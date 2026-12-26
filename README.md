@@ -33,7 +33,7 @@ Already played a solo round? Tap the house beside the speaker or press **Esc** o
 
 Open [Bloodman](https://bloodman.christianrotzoll.com/) and choose **Challenge a friend**. Send the link or let your friend scan the QR code. The invitation expires after five minutes. The first guest to tap **Play** takes white. Red starts at the top left, white at the bottom right.
 
-The first duel takes place in Pulse. If both players want a **Rematch**, a fresh board opens in the next arena. After Systole you return to Pulse. Duels leave the solo campaign and best score alone. **Leave** ends a duel for both players.
+A series lasts ten rounds. Each win earns one point. Draws count as a round and neither player scores. A **Rematch** moves you to the next arena, cycling from Pulse through Systole. After ten rounds, both players can choose **New series** to start at 0–0 in Pulse without a new invitation. **Leave** ends the duel and clears the tally for both players. Your solo campaign and best score stay separate.
 
 **Local development.** With Node 26 installed, run `npm ci` and `npm run dev`, then open [localhost](http://127.0.0.1:5193/). Open the invitation in a second window and keep both games visible. To try it on another device on trusted Wi-Fi, see [testing with a phone](docs/guide.md#testing-with-a-phone).
 

@@ -266,6 +266,8 @@ try {
   assert.deepEqual(...snapshots)
   assert.equal(snapshots[0][1], 1)
   assert.equal(snapshots[0][3], undefined)
+  assert.equal(await red.textContent('.preview'), 'You 1 – 0 Friend')
+  assert.equal(await white.textContent('.preview'), 'You 0 – 1 Friend')
   await red.click('#copy')
   const replay = await red.evaluate(() => window.copied)
   assert(replay.includes('#watch=') && !replay.includes('duel='))
@@ -314,6 +316,10 @@ try {
   await white.tap('#go')
   await Promise.all(both.map((p) => p.waitForFunction(() => !!window.predictedCues, null, timeout)))
   assert.equal(await red.textContent('#stage-name'), 'Vein')
+  for (const p of both) {
+    assert.equal(await p.getAttribute('#human .wins', 'aria-label'), '1 win')
+    assert.equal(await p.getAttribute('#rival .wins', 'aria-label'), '0 wins')
+  }
   assert.deepEqual(await red.evaluate(() => window.predictedCues), [1, 0, 'click'])
   assert.deepEqual(await white.evaluate(() => window.predictedCues), [0, 1])
   for (const p of both) {
@@ -323,7 +329,32 @@ try {
   console.log('Local cues played before delivery, confirmed the drop once and never echoed')
   await Promise.all(both.map((p) => wait(p, 'over')))
   assert.equal(await white.evaluate(() => s[2]), 2)
+  for (const p of both) assert.equal(await p.textContent('.preview'), 'You 1 – 1 Friend')
   console.log('Matched snapshots, rematch with reversed winner and no campaign changes')
+  if (!live && process.argv.includes('--series')) {
+    // Let red plant at spawn. Keep both seats and the same relay for round eleven.
+    await white.setViewportSize({ width: 320, height: 568 })
+    for (let number = 3; number <= 11; number++) {
+      await red.click('#go')
+      await white.getByText(number === 11 ? 'Accept series' : 'Accept rematch', { exact: true }).tap()
+      await Promise.all(both.map((p) => wait(p, 'running')))
+      if (number === 11) {
+        for (const p of both) {
+          assert.equal(await p.textContent('#stage-name'), 'Pulse')
+          assert.deepEqual(await p.locator('.wins').evaluateAll((els) => els.map(e => e.ariaLabel)), ['0 wins', '0 wins'])
+        }
+      }
+      await red.keyboard.press('Space')
+      await Promise.all(both.map((p) => wait(p, 'over')))
+      if (number === 10) {
+        assert.equal(await white.textContent('#message h2'), 'Still friends?')
+        assert.equal(await red.textContent('#go'), 'New series')
+        assert.equal(await white.textContent('.preview'), 'You 9 – 1 Friend')
+        await photo(white, 'ten')
+      }
+    }
+    console.log('Both players opted into a fresh series in the same room')
+  }
   await white.tap('#leave-after')
   await red.waitForSelector('#invite[open]')
   await red.click('#cancel')
@@ -331,6 +362,7 @@ try {
   await red.goto(replay)
   assert.equal(await red.textContent('#start-label'), 'Watch replay')
   assert.equal(await red.textContent('#rival b'), 'White')
+  assert.equal(await red.locator('.wins').count(), 0)
   await red.click('#start')
   await wait(red, 'over')
   assert.equal(await red.evaluate(() => s[0]), snapshots[0][0])

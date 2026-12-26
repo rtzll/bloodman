@@ -128,6 +128,18 @@ function installDuel() {
       offered = false,
       requested = false
     const seat = Number(isGuest)
+    const series = new DuelSeries()
+    function tally() {
+      lives.forEach((row, id) => {
+        const wins = series.wins[id]
+        const counter = document.createElement('span')
+        counter.className = 'wins'
+        counter.setAttribute('aria-label', wins + (wins === 1 ? ' win' : ' wins'))
+        counter.innerHTML = numerals[Math.floor(wins / 10)] + numerals[wins % 10]
+        const label = row.previousElementSibling
+        label.replaceChildren(playerLabel(id), counter)
+      })
+    }
     // Only the local step and button click can play before confirmation.
     // Key by tick so repeating a prediction never repeats either sound.
     const heard = new Map()
@@ -217,7 +229,9 @@ function installDuel() {
       $('go').disabled = false
       $('watch').hidden = true
       $('copy').textContent = 'Copy link'
-      loadRound(newRound(seed, round % 4), false)
+      series.start(round)
+      loadRound(newRound(seed, (series.number - 1) % arenas.length), false)
+      tally()
       timeline = new PairTimeline(
         seat,
         s,
@@ -304,6 +318,8 @@ function installDuel() {
         finish()
       } else if (op === 'wait') wait()
       else if (op === 'done') {
+        series.finish(round, s[2])
+        tally()
         accepted = true
         if (mode === 'over') result()
       } else if (op === 'again') {
@@ -363,14 +379,22 @@ function installDuel() {
       finish()
     }
     function result() {
+      const { number, length, wins, last } = series
+      const winner = s[2] === 3 ? 'Draw' : s[2] === seat + 1 ? 'You win' : 'Friend wins'
+      const title = last && accepted ? 'Still friends?' : winner
+      const label = last && accepted ? 'Round ' + number + ' · ' + winner : 'Round ' + number + '/' + length
+      const score = 'You ' + wins[seat] + ' – ' + wins[1 - seat] + ' Friend'
+      $('message').innerHTML =
+        '<div class="round-label">' + label + '</div><h2>' + title + '</h2>' +
+        (accepted ? '<div class="preview">' + score + '</div>' : '')
       $('go').disabled = !accepted || requested
       $('go').textContent = requested
         ? 'Waiting…'
         : !accepted
           ? 'Checking…'
           : offered
-            ? 'Accept rematch'
-            : 'Rematch'
+            ? last ? 'Accept series' : 'Accept rematch'
+            : last ? 'New series' : 'Rematch'
       $('copy').textContent = 'Copy replay'
     }
     function primary() {

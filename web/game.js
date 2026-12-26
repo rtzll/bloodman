@@ -124,7 +124,7 @@ function change(next) {
       '<h2>Paused</h2>' + stage + ' · ' + (oldClot ? 'Broken crates grow back in 10 s.' : detail)
     $('go').textContent = 'Resume'
   }
-  if (mode === 'over' || mode === 'round') {
+  if ((mode === 'over' || mode === 'round') && !s[39]) {
     const won = !replayInput && s[2] === 1
     const complete = won && s[5] === arenas.length - 1
     const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[2]]
@@ -164,26 +164,16 @@ function change(next) {
       '<a href="https://blood-lang.org/" target="_blank" rel="noopener">written in Blood ↗</a>'
     $('go').textContent = previous === 'running' ? 'Resume' : 'Back'
   }
-  if (mode === 'over' && s[39]) {
-    const winner =
-      s[2] === 3
-        ? 'Draw'
-        : friend
-          ? s[2] === friend.seat + 1
-            ? 'You win'
-            : 'Friend wins'
-          : s[2] === 1
-            ? 'Red wins'
-            : 'White wins'
+  if (mode === 'over' && friend) friend.result()
+  else if (mode === 'over' && s[39]) {
+    const winner = ['', 'Red wins', 'White wins', 'Draw'][s[2]]
     $('message').innerHTML =
       '<div class="round-label">' +
       arenas[s[5]][0] +
-      ' · ' +
-      (friend ? 'Duel' : 'Replay') +
-      '</div><h2>' +
+      ' · Replay</div><h2>' +
       winner +
       '</h2>'
-    if (friend) friend.result()
+    $('go').textContent = 'Play ' + arenas[checkpoint.arena][0]
   }
   controls()
 }
