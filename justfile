@@ -16,13 +16,8 @@ font:
 
 test:
     blood test .
-    node test.ts
-    node steering-test.ts
-    node replay-test.ts
-    node protocol-test.ts
-    npm run test:session
-    node pair-test.ts
-    node network-test.ts
+    npm test
+    npm run test:duels
     node simulate.ts 32
     node simulate.ts 32 1
     node simulate.ts 32 2

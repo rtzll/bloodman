@@ -129,7 +129,8 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
 | `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
 | `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
-| `node pair-test.ts` | Two Wasm instances with jitter and delayed packets compared against a third instance and the replay |
+| `npm run test:duels` | Two Wasm instances compared against a third instance and the replay, then six network profiles |
+| `npm run check:release` | Build both pages and the relay, typecheck, run `npm test` and check duels. CI passes `-- 256` for 256 seeds per network profile. |
 | `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
 | `npm run test:online -- --series` | All ten rounds, one player skipping the ending while the other watches, and a fresh series in the same room |
@@ -140,6 +141,8 @@ The [session tests](../session-test.ts) run the production connection code again
 The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.
 
 ### Hosting
+
+For Cloudflare Workers Builds, use `npm run check:release` as the build command and `npm run deploy` as the deploy command. The first command prepares and tests the bundle locally. Only the second publishes it.
 
 The Worker serves the game and its share card. The game opens same-origin WebSockets under `/duels/`. To host your own copy, set the Worker name and domain in [cloudflare.config.ts](../cloudflare.config.ts) to your own before building. Run `npm run check:package` to prepare and inspect the bundle. After checking your Cloudflare account and domain, `npm run deploy` publishes that bundle.
 

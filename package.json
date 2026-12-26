@@ -6,6 +6,7 @@
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
     "test": "node test.ts && node steering-test.ts && node replay-test.ts && node protocol-test.ts && npm run test:session",
     "test:session": "node session-test.ts && node session-property.ts",
+    "test:duels": "node pair-test.ts && node network-test.ts",
     "test:browser": "node browser.ts && node arenas.ts",
     "check:relay": "tsc && vitest run",
     "build:online": "node pack.ts && node relay/site.ts",
@@ -13,7 +14,9 @@
     "dev:lan": "npm run dev -- --lan",
     "build": "npm run build:online && node relay/build.ts",
     "bench": "npm run build && node benchmark.ts",
-    "check:package": "npm run build && cf deploy --prebuilt --dry-run",
+    "check:release": "npm run build && npm run typecheck && npm test && npm run test:duels",
+    "check:prebuilt": "cf deploy --prebuilt --dry-run",
+    "check:package": "npm run build && npm run check:prebuilt",
     "deploy": "cf deploy --prebuilt",
     "test:online": "npm run build:online && node relay/browser.ts"
   },
