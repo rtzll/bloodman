@@ -4,7 +4,7 @@ A one-hit arcade duel powered by [Blood](https://blood-lang.org/). Outplay the C
 
 **[Play Bloodman](https://bloodman.christianrotzoll.com/)** · [Play offline](#play-offline) · [Challenge a friend](#challenge-a-friend)
 
-[![Red and white lock eyes, face off and land in opposite corners of the arena.](docs/demo.gif)](docs/demo.mp4)
+[![Red and white face off in Vein. Red volleys the drop back for the win.](docs/demo.gif)](docs/demo.mp4)
 
 [Watch with sound · 20 seconds](docs/demo.mp4) · [Field guide](docs/guide.md) · [Under the hood](#under-the-hood)
 
