@@ -1,14 +1,15 @@
 // Round IDs on the wire keep increasing across series. A reconnect can
 // prepare the same round again, but only a matched pair of checksums scores.
 export class DuelSeries {
+  number = 1
   length = 10
   wins = [0, 0]
   confirmed = -1
-  start(round) {
+  start(round: number) {
     this.number = (round % this.length) + 1
     if (this.number === 1 && round > this.confirmed) this.wins.fill(0)
   }
-  finish(round, winner) {
+  finish(round: number, winner: number) {
     if (round !== this.confirmed + 1) return
     this.confirmed = round
     if (winner !== 3) this.wins[winner - 1]++
@@ -20,7 +21,7 @@ export class DuelSeries {
 
 // Only align the first tick. Each browser measures time on its own clock.
 // A noisy or asymmetric route cannot hold the faster seat for over 100 ms.
-export function startWait(seat, rtts) {
+export function startWait(seat: number, rtts?: readonly number[]) {
   if (!rtts) return 0
   return Math.min(100, Math.max(0, (rtts[1 - seat] - rtts[seat]) / 2))
 }
@@ -30,7 +31,17 @@ export function startWait(seat, rtts) {
 // Rendering and local input cues can lead by 12 ticks. The effect callback
 // only runs once, after both commands for a tick are known.
 export class PairTimeline {
-  constructor(seat, state, step, effect, tracks = ['', '']) {
+  readonly seat: number
+  readonly state: Int32Array
+  private readonly step: (red: number, white: number) => void
+  private readonly effect: (before: Int32Array) => void
+  tracks: string[]
+  readonly confirmed: Int32Array
+  private readonly scratch: Int32Array
+  private latency: number
+  private jitter: number
+
+  constructor(seat: number, state: Int32Array, step: PairTimeline['step'], effect: PairTimeline['effect'], tracks = ['', '']) {
     this.seat = seat
     this.state = state
     this.step = step
@@ -56,7 +67,7 @@ export class PairTimeline {
   }
   // Estimate the age of the newest command in ticks, excluding older
   // commands batched with it. An isolated outage should not set the pace.
-  tune(rtts) {
+  tune(rtts?: readonly number[]) {
     if (rtts) this.latency = Math.min(12, ((rtts[0] + rtts[1]) / 2) * (60 / 1000))
   }
   get horizon() {
@@ -64,17 +75,17 @@ export class PairTimeline {
     // keep the local player responsive but stop guessing new remote steps.
     return Math.min(12, Math.ceil(this.latency + 2 * this.jitter) + 3)
   }
-  shouldFlush(sent) {
+  shouldFlush(sent: number) {
     // Send changes immediately. Spend less time batching on a slow link.
     const batch = this.horizon >= 8 ? 1 : this.horizon >= 6 ? 2 : 3
     return this.local.length - sent >= batch || this.local.at(-2) !== this.local.at(-1) || !this.canStep
   }
-  input(command) {
+  input(command: number) {
     if (!this.canStep) return
     this.tracks[this.seat] += command.toString(16)
     this.reconcile(true)
   }
-  receive(at, keys) {
+  receive(at: number, keys: string) {
     if (at !== this.remote.length || !/^[0-48-9abc]{1,6}$/.test(keys) || at + keys.length > 5100)
       throw Error('Invalid input sequence')
     this.tracks[1 - this.seat] += keys
@@ -84,7 +95,7 @@ export class PairTimeline {
     this.jitter += (Math.abs(error) - this.jitter) / 8
     this.reconcile(true)
   }
-  reconcile(emit) {
+  reconcile(emit: boolean) {
     const s = this.state
     s.set(this.confirmed)
     const stop = Math.min(this.local.length, this.remote.length)

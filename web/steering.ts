@@ -1,17 +1,27 @@
 // All distances are CSS pixels. One unit is the distance to start walking.
 // Keep the grip tracking the finger directly. Filter only the decision to turn.
-const followBack = (origin, point) =>
+const followBack = (origin: number, point: number) =>
   point < 0 ? Math.min(0, Math.max(origin, point)) : Math.max(0, Math.min(origin, point))
 
 export class StickIntent {
-  constructor(size) {
+  readonly unit: number
+  direction: number
+  private originX: number
+  private originY: number
+  private vx: number
+  private vy: number
+  private x = 0
+  private y = 0
+  private time = 0
+
+  constructor(size: number) {
     this.unit = Math.max(9, size * 0.065)
     this.direction = 0
     this.originX = this.originY = 0
     this.vx = this.vy = 0
   }
 
-  sample(x, y, time) {
+  sample(x: number, y: number, time: number) {
     const d = this.direction
     const unit = this.unit
     // Returning to the original center always stops, even after a long pull.

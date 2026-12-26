@@ -2,22 +2,34 @@
 // Only transitions are recorded. Pauses, rendering and audio are outside the clock.
 export const stateWords = 2420
 export const maxTicks = 5100
-export function newRound(seed, arena = 0, startScore = 0) {
+export interface Round {
+  seed: number
+  arena: number
+  startScore: number
+  inputs: [number, number][]
+  ticks: number
+  result: number
+  score: number
+  pair?: string[]
+  originalRules?: string
+}
+
+export function newRound(seed: number, arena = 0, startScore = 0): Round {
   return { seed, arena, startScore, inputs: [], ticks: 0, result: 0, score: 0 }
 }
-export function recordInput(round, tick, direction, plant) {
+export function recordInput(round: Round, tick: number, direction: number, plant: boolean | number) {
   const cmd = direction + (plant ? 8 : 0)
   if (cmd !== (round.inputs.at(-1)?.[1] ?? 0)) round.inputs.push([tick, cmd])
 }
-export function playback(round) {
+export function playback(round: Round) {
   let index = 0,
     cmd = 0
-  return (tick) => {
+  return (tick: number): [number, number] => {
     if (round.inputs[index]?.[0] === tick) cmd = round.inputs[index++][1]
     return [cmd & 7, cmd >> 3]
   }
 }
-export function finishRound(round, s) {
+export function finishRound(round: Round, s: Int32Array) {
   round.ticks = s[0]
   round.score = s[1]
   round.result = s[2]
@@ -31,11 +43,11 @@ export const previousRules = new Map([
   ['7dcdeff81e69892b', 3],
   ['0b5f1def95037809', 0],
 ])
-export function encodeMatch(rules, rounds) {
+export function encodeMatch(rules: string, rounds: Round[]) {
   return JSON.stringify({ version: 1, rules: rounds[0].originalRules ?? rules, rounds })
 }
-export function decodeMatch(text, rules) {
-  const inRange = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
+export function decodeMatch(text: unknown, rules: string): Round[] | null {
+  const inRange = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi
   if (typeof text !== 'string' || text.length > 1000000) return null
   try {
     const m = JSON.parse(text)
@@ -74,7 +86,7 @@ export function decodeMatch(text, rules) {
           !Array.isArray(r.pair) ||
           r.pair.length !== 2 ||
           !r.pair.every(
-            (track) => typeof track === 'string' && track.length === r.ticks && /^[0-48-9abc]+$/.test(track),
+            (track: unknown) => typeof track === 'string' && track.length === r.ticks && /^[0-48-9abc]+$/.test(track),
           ))
       )
         return null

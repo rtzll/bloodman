@@ -11,17 +11,17 @@ pack:
 
 test:
     blood test .
-    node test.mjs
-    node steering-test.mjs
-    node pair-test.mjs
-    node network-test.mjs
-    node simulate.mjs 32
-    node simulate.mjs 32 1
-    node simulate.mjs 32 2
-    node simulate.mjs 32 3
+    node test.ts
+    node steering-test.ts
+    node pair-test.ts
+    node network-test.ts
+    node simulate.ts 32
+    node simulate.ts 32 1
+    node simulate.ts 32 2
+    node simulate.ts 32 3
 
 network seeds="8":
-    node network-test.mjs {{seeds}}
+    node network-test.ts {{seeds}}
 
 serve:
     node serve.mjs
@@ -33,7 +33,7 @@ demo:
     node demo.mjs
 
 simulate count="256" arena="0":
-    node simulate.mjs {{count}} {{arena}}
+    node simulate.ts {{count}} {{arena}}
 
 fuzz count="100":
     blood test . -k "generated moves" --fuzz {{count}}

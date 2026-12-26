@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { PairTimeline, startWait } from './web/pair.mjs'
-import { stateWords } from './web/replay.mjs'
+import { PairTimeline, startWait } from './web/pair.ts'
+import { stateWords } from './web/replay.ts'
 
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 const seeds = Number(process.argv[2] ?? 8)
 assert(Number.isInteger(seeds) && seeds > 0 && seeds <= 65536)
 const frame = 1000 / 60
 
-function device(seed) {
-  const w = new WebAssembly.Instance(wasm).exports
+function device(seed: number) {
+  const w = new WebAssembly.Instance(wasm).exports as import('./web/engine.ts').Engine
   const p = w.blood_alloc(stateWords * 4, 16)
   const s = new Int32Array(w.memory.buffer, p, stateWords)
   w.duel_pair(p, s.length, seed, seed % 4)
-  return [s, (r, b) => w.duel_step_pair(p, s.length, r, b)]
+  return [s, (r: number, b: number) => w.duel_step_pair(p, s.length, r, b)] as const
 }
 
 // One-way milliseconds between each seat and the relay. These are models,
 // not geolocation or live pings. WebSockets preserve order even in a burst.
-const profiles = [
+const profiles: [string, number[], number?, number?][] = [
   ['nearby', [5, 5]],
   ['Berlin–NY', [5, 50]],
   ['NY–Berlin', [50, 5]],
@@ -26,7 +26,7 @@ const profiles = [
   ['long haul', [20, 118], 16],
   ['blackout', [5, 25], 15, 600],
 ]
-function duel(seed, paths, jitter = 0, outage = 0) {
+function duel(seed: number, paths: number[], jitter = 0, outage = 0) {
   let random = seed + 1
   const noise = () => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const effects = [0, 0]
@@ -41,12 +41,12 @@ function duel(seed, paths, jitter = 0, outage = 0) {
   const next = paths.map((ms, i) => ms + startWait(i, rtts))
   const skew = Math.abs(next[0] - next[1])
   assert.equal(skew, 0)
-  const queues = [[], []]
+  const queues: { at: number; keys: string; due: number }[][] = [[], []]
   const sent = [0, 0]
   let corrections = 0,
     stalls = 0
   // Keep the command tapes independent of delivery order and wall time.
-  const input = (tick, id) => {
+  const input = (tick: number, id: number) => {
     const n = Math.imul((seed + 1) * 467 + id * 73 + Math.floor(tick / 9), 2654435761) >>> 0
     return (((n >> 17) & 7) % 5) + ((tick + seed + id * 19) % 57 === 0 ? 8 : 0)
   }
@@ -59,7 +59,7 @@ function duel(seed, paths, jitter = 0, outage = 0) {
     const remoteCell = i ? 8 : 20
     const before = p.state[remoteCell]
     while (q.length && q[0].due <= t) {
-      const { at, keys } = q.shift()
+      const { at, keys } = q.shift()!
       p.receive(at, keys)
     }
     if (p.state[remoteCell] !== before) corrections++
@@ -109,7 +109,7 @@ for (const [name, ...profile] of profiles) {
 
 // Red is about to walk south into 84. A drop on 81 cannot reach it until
 // white kicks it east. Measure when the new lane becomes visible to red.
-function lateKick(delay) {
+function lateKick(delay: number) {
   const [s, step] = device(0)
   for (const p of [69, 80, 81, 82, 83, 84, 85]) s[40 + p] = 0
   s[8] = s[9] = 69
@@ -128,7 +128,8 @@ function lateKick(delay) {
   }
   assert.equal(s[11], 0)
   assert.equal(s[720 + 84], 24)
-  return [visible, p.checksum()]
+  assert(visible !== undefined)
+  return [visible, p.checksum()] as const
 }
 const [soon, result] = lateKick(1)
 const [late, delayedResult] = lateKick(6)
@@ -164,7 +165,7 @@ for (const seat of [0, 1]) {
 // A soft pause has to discard the speculative tail, including an unseen
 // plant. No confirmed cue is emitted twice when the same socket resumes.
 for (const seat of [0, 1]) {
-  const ticks = []
+  const ticks: number[] = []
   const p = new PairTimeline(seat, ...device(5), (before) => ticks.push(before[0]))
   p.receive(0, '000')
   for (const cmd of [0, 0, 0, 8, 0, 0]) p.input(cmd)

@@ -9,16 +9,16 @@ import {
   finishRound,
   encodeMatch,
   decodeMatch,
-} from './web/replay.mjs'
+} from './web/replay.ts'
 const module = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function engine() {
-  const w = new WebAssembly.Instance(module).exports
+  const w = new WebAssembly.Instance(module).exports as import('./web/engine.ts').Engine
   const ptr = w.blood_alloc(stateWords * 4, 16)
   return {
     state: new Int32Array(w.memory.buffer, ptr, stateWords),
     bytes: Buffer.from(w.memory.buffer, ptr, stateWords * 4),
-    reset: ({ seed, arena, startScore }) => w.duel_start(ptr, stateWords, seed, arena, startScore),
-    step: (d, b) => w.duel_step(ptr, stateWords, d, b),
+    reset: ({ seed, arena, startScore }: ReturnType<typeof newRound>) => w.duel_start(ptr, stateWords, seed, arena, startScore),
+    step: (d: number, b: number) => w.duel_step(ptr, stateWords, d, b),
   }
 }
 const live = engine(),
@@ -27,14 +27,14 @@ const live = engine(),
 // Independent sparring partner. It sees every fuse, queues one move per
 // tile and weighs cover, proximity and pickups. Use for relative comparisons.
 let dirs = [0, -15, 1, 15, -1]
-function dist(a, b) {
+function dist(a: number, b: number) {
   return Math.abs((a % 15) - (b % 15)) + Math.abs(Math.floor(a / 15) - Math.floor(b / 15))
 }
-function move(seed) {
+function move(seed: number) {
   const danger = new Int32Array(165)
   let pos = s[8],
     enemy = s[20]
-  function warn(p, length) {
+  function warn(p: number, length: number) {
     danger[p] = 1
     for (const d of dirs.slice(1))
       for (let i = 1; i <= length; i++) {
@@ -117,7 +117,7 @@ for (let i = 0; i < count; i++) {
   finishRound(round, s)
   const saved = encodeMatch('test', [round])
   assert.equal(decodeMatch(saved, 'wrong'), null)
-  const [copy] = decodeMatch(saved, 'test')
+  const [copy] = decodeMatch(saved, 'test')!
   const next = playback(copy)
   replay.reset(copy)
   for (let t = 0; t < copy.ticks; t++) {

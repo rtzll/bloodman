@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { DuelSeries, PairTimeline } from './web/pair.mjs'
-import { stateWords, encodeMatch, decodeMatch, newRound, finishRound } from './web/replay.mjs'
+import { DuelSeries, PairTimeline } from './web/pair.ts'
+import { stateWords, encodeMatch, decodeMatch, newRound, finishRound } from './web/replay.ts'
 
 const series = new DuelSeries()
 for (let round = 0; round < 20; round++) {
@@ -19,13 +19,13 @@ assert.deepEqual(new DuelSeries().wins, [0, 0])
 
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function device() {
-  const w = new WebAssembly.Instance(wasm).exports
+  const w = new WebAssembly.Instance(wasm).exports as import('./web/engine.ts').Engine
   const p = w.blood_alloc(stateWords * 4, 16)
   const s = new Int32Array(w.memory.buffer, p, stateWords)
   return {
     s,
-    reset: (seed, arena) => w.duel_pair(p, s.length, seed, arena),
-    step: (red, white) => w.duel_step_pair(p, s.length, red, white),
+    reset: (seed: number, arena: number) => w.duel_pair(p, s.length, seed, arena),
+    step: (red: number, white: number) => w.duel_step_pair(p, s.length, red, white),
   }
 }
 
@@ -39,7 +39,7 @@ let ticks = 0,
 for (let seed = 0; seed < 128; seed++) {
   const arena = seed % 4
   let random = seed + 1
-  const pick = (n) => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0) % n
+  const pick = (n: number) => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0) % n
   for (const device of [red, white, reference]) device.reset(seed, arena)
   const effects = [0, 0]
   const players = [red, white].map(
@@ -88,7 +88,7 @@ for (let seed = 0; seed < 128; seed++) {
   finishRound(round, red.s)
   round.pair = players.map((p) => p.local.slice(0, round.ticks))
   const json = encodeMatch('pair', [round])
-  const [copy] = decodeMatch(json, 'pair')
+  const [copy] = decodeMatch(json, 'pair')!
   reference.reset(seed, arena)
   const rebuilt = new PairTimeline(
     0,

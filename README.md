@@ -51,9 +51,9 @@ The trailer follows three seeded matches against the game’s CPU. Red’s input
 The [WebAssembly module](web/duel.wasm) is checked in. To repack the page and test it with Node 26, run the following from the project root.
 
 ```sh
+npm ci
 node pack.mjs
 npm test
-npm ci
 npx playwright install --only-shell chromium webkit
 npm run test:browser
 ```

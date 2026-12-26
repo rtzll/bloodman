@@ -110,7 +110,7 @@ The [Blood engine](../engine/pair.blood) runs on the two devices. The Worker ass
 
 The relay times three quick round trips during the intro. The closer device waits up to 100 ms at the start to line up the first tick. Each player finishes the intro before that tick. If one device is slower, the other shows **Waiting for white** or **Waiting for red**. Keep the game visible on both devices. A fresh round allows up to 30 seconds for both players to get ready.
 
-Your controls use the same 60 Hz clock as solo play. The [browser](../web/pair.mjs) predicts up to 12 ticks (200 ms) of movement while waiting for the other player. The browser estimates how old incoming commands are and how much that varies. It sends smaller batches on slow links and stops extending a stale direction once the usual delivery window passes. You hear your footsteps and the first Plant click on that local timing. The drop sound, rival actions, hits and results wait for both inputs. A late command can correct a predicted move, and a longer gap can briefly pause movement.
+Your controls use the same 60 Hz clock as solo play. The [browser](../web/pair.ts) predicts up to 12 ticks (200 ms) of movement while waiting for the other player. The browser estimates how old incoming commands are and how much that varies. It sends smaller batches on slow links and stops extending a stale direction once the usual delivery window passes. You hear your footsteps and the first Plant click on that local timing. The drop sound, rival actions, hits and results wait for both inputs. A late command can correct a predicted move, and a longer gap can briefly pause movement.
 
 If the prediction window is full for another 200 ms, the relay briefly holds both clocks. The players keep their shared inputs, drop any remaining guesses and resume on the same connection. A short “Syncing…” label appears while they wait.
 
@@ -127,7 +127,7 @@ Run `npm ci` and install the two Playwright browsers as described in the [README
 | `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
 | `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
 | `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
-| `node pair-test.mjs` | Two Wasm instances with jitter and delayed packets compared against a third instance and the replay |
+| `node pair-test.ts` | Two Wasm instances with jitter and delayed packets compared against a third instance and the replay |
 | `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
 | `npm run test:online -- --series` | All ten rounds, one player skipping the ending while the other watches, and a fresh series in the same room |
@@ -147,7 +147,7 @@ Blood advances one tick at 60 Hz. A recording stores the arena, starting score, 
 
 - Blood’s test-only `verify` package checks advancement and retries across all four arenas. `just arenas` also checks saved scores, practice links and replay compatibility.
 - `just test` runs the Blood tests, board and packaging checks, and 32 full duels per arena. A second Wasm instance replays the saved commands and compares every state word at every tick.
-- `just simulate 256` compares a fixed set of seeds with a simple [sparring partner](../simulate.mjs). Its win rate helps compare builds and says little about human difficulty.
+- `just simulate 256` compares a fixed set of seeds with a simple [sparring partner](../simulate.ts). Its win rate helps compare builds and says little about human difficulty.
 - `just fuzz 100` generates action sequences with Blood’s `std.Tape`. Run the printed `blood test --replay` command to reproduce a reduced failure. These tokens belong to the test runner.
 
 Run `just browser` and `just arenas` after installing the browsers in the [build instructions](../README.md#build-and-test). Screenshots go to `target/`. Phone checks use emulated viewports.

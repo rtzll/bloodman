@@ -1,14 +1,12 @@
-import { stateWords } from './web/replay.mjs'
+import { stateWords } from './web/replay.ts'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const bytes = readFileSync('web/duel.wasm')
-const {
-  instance: { exports: w },
-} = await WebAssembly.instantiate(bytes, {})
+const w = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as import('./web/engine.ts').Engine
 const ptr = w.blood_alloc(stateWords * 4, 16),
   audio = w.blood_alloc(36000 * 4, 16)
 const s = new Int32Array(w.memory.buffer, ptr, stateWords)
-const reset = (seed) => w.duel_reset(ptr, s.length, seed)
+const reset = (seed: number) => w.duel_reset(ptr, s.length, seed)
 const tick = (move = 0, bomb = 0) => w.duel_step(ptr, s.length, move, bomb)
 const page = readFileSync('index.html', 'utf8')
 assert(page.includes(bytes.toString('base64')))
@@ -67,7 +65,7 @@ for (let seed = 0; seed < total; seed++) {
       const k = p + d,
         v = s[40 + k]
       if (v === 1) continue
-      const next = cost[p] + (v === 2)
+      const next = cost[p] + Number(v === 2)
       if (next <= 2 && next < cost[k]) {
         cost[k] = next
         q[end++] = k

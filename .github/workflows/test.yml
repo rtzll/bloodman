@@ -24,15 +24,16 @@ jobs:
         run: |
           node pack.mjs
           git diff --exit-code -- index.html
+      - run: npm run typecheck
       - run: npm test
-      - run: node pair-test.mjs
-      - run: node network-test.mjs 256
+      - run: node pair-test.ts
+      - run: node network-test.ts 256
       - run: npm run check:relay
       - run: npm run check:package
       - name: Replay 32 duels in each arena
         run: |
           for arena in 0 1 2 3; do
-            node simulate.mjs 32 "$arena"
+            node simulate.ts 32 "$arena"
           done
       - id: browsers
         run: npx playwright install --with-deps --only-shell chromium webkit

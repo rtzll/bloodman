@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { StickIntent } from './web/steering.mjs'
+import { StickIntent } from './web/steering.ts'
 
 // Rotate and mirror the same thumb path through every corner. Express
 // travel in multiples of the resting radius so small pads get tested too.
@@ -18,7 +18,7 @@ for (const size of [112, 156, 196]) {
         const run = heading + 1
         const turn = ((heading + sign + 4) % 4) + 1
         const [u, v] = axes[turn - 1]
-        const sample = (a, b, t) =>
+        const sample = (a: number, b: number, t: number) =>
           stick.sample((x * a + u * b) * stick.unit, (y * a + v * b) * stick.unit, t)
 
         assert.equal(sample(0.65, 0.25, 0), 0)
