@@ -1,10 +1,18 @@
 // Fixed type grid. One map cell is 16 × 12 characters. Radiance is drawn
 // underneath the ink so the white points stay legible in a chain reaction.
-const $ = (id) => document.getElementById(id)
-const { exports: w } = new WebAssembly.Instance(
+type GameElement<Id> = Id extends 'board' | 'rail' | 'qr' ? HTMLCanvasElement
+  : Id extends 'invite' ? HTMLDialogElement
+  : Id extends 'go' | 'start' | 'join' ? HTMLButtonElement
+  : HTMLElement
+function $<Id extends string>(id: Id): GameElement<Id> {
+  const element = document.getElementById(id)
+  if (!element) throw new Error('Missing element ' + id)
+  return element as GameElement<Id>
+}
+const w = new WebAssembly.Instance(
   new WebAssembly.Module(Uint8Array.from(atob(binary), (c) => c.charCodeAt(0))),
-)
-const alloc = (n) => w.blood_alloc(n * 4, 16)
+).exports as import("./engine.ts").Engine
+const alloc = (n: number) => w.blood_alloc(n * 4, 16)
 const ptr = alloc(stateWords),
   atlasPtr = alloc(160 * 640),
   figPtr = alloc(60 * 50),
@@ -35,30 +43,30 @@ const YOU = 8,
   INTERVAL = 300
 const W = 1824,
   H = 1240,
-  X = (p) => 144 + ((p % 15) - 1) * 128,
-  Y = (p) => 140 + (Math.floor(p / 15) - 1) * 120
+  X = (p: number) => 144 + ((p % 15) - 1) * 128,
+  Y = (p: number) => 140 + (Math.floor(p / 15) - 1) * 120
 const cells = Array.from({ length: 117 }, (_, i) => 16 + (i % 13) + 15 * Math.floor(i / 13))
-const board = $('board').getContext('2d'),
+const board = $('board').getContext('2d')!,
   red = '#ff1639',
   white = '#f9f8f2'
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const { sin, cos, sqrt, abs, min, max, round, floor, PI } = Math,
   TAU = 2 * PI
-const clip = (x) => min(1, max(0, x)),
-  noise = (n) => {
+const clip = (x: number) => min(1, max(0, x)),
+  noise = (n: number) => {
     let v = sin(n * 123.45 + 17.6) * 43758.5453
     return v - floor(v)
   }
-function layer(width, height) {
+function layer(width: number, height: number) {
   const c = document.createElement('canvas')
   c.width = width
   c.height = height
-  return c.getContext('2d')
+  return c.getContext('2d')!
 }
 const type = layer(160, 640)
 w.duel_atlas(atlasPtr, 160 * 640)
 type.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, atlasPtr, 160 * 640 * 4), 160), 0, 0)
-function char(c, x, y, k, b, light = false, scale = 1) {
+function char(c: CanvasRenderingContext2D, x: number, y: number, k: number, b: number, light = false, scale = 1) {
   c.drawImage(
     type.canvas,
     k * 8,
@@ -71,7 +79,7 @@ function char(c, x, y, k, b, light = false, scale = 1) {
     10 * scale,
   )
 }
-function haze(rgb) {
+function haze(rgb: string) {
   let c = layer(256, 256),
     g = c.createRadialGradient(128, 128, 0, 128, 128, 128)
   for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, 'rgba(' + rgb + ',' + (1 - i / 12) ** 2 + ')')
@@ -82,13 +90,13 @@ function haze(rgb) {
 const ruby = haze('255,0,32'),
   pearl = haze('255,252,239'),
   black = haze('0,0,0')
-function halo(c, x, y, r, intensity, map = ruby, ry = r) {
+function halo(c: CanvasRenderingContext2D, x: number, y: number, r: number, intensity: number, map = ruby, ry = r) {
   c.save()
   c.globalAlpha *= clip(intensity)
   c.drawImage(map, x - r, y - ry, r * 2, ry * 2)
   c.restore()
 }
-function glint(c, x, y, v, paper = false) {
+function glint(c: CanvasRenderingContext2D, x: number, y: number, v: number, paper = false) {
   if (v < 0.05) return
   halo(c, x, y, 36 * v, 0.6, paper ? pearl : ruby)
   c.save()
@@ -98,7 +106,7 @@ function glint(c, x, y, v, paper = false) {
   c.fillRect(x - 10 * v, y - 2, 20 * v, 4)
   c.restore()
 }
-function sprite(kind) {
+function sprite(kind: string) {
   const c = layer(152, 152),
     box = kind === 'box'
   const tint = box ? '160,0,27' : '100,100,103'
@@ -182,7 +190,7 @@ function floorPrint() {
 // Keep the printed rail above the dimmer. Light, actors and screen shake
 // can extend past the outer cells, so the entire play canvas needs shading.
 function printRail() {
-  const c = $('rail').getContext('2d')
+  const c = $('rail').getContext('2d')!
   for (let side = 0; side < 2; side++) {
     for (let j = 0; j < 4; j++) {
       let v = [0.1, 0.22, 0.29, 0.12][j]
@@ -203,7 +211,7 @@ function printRail() {
 }
 floorPrint()
 printRail()
-function edgeTime(p) {
+function edgeTime(p: number) {
   if (s[SQUEEZE]) return s[EDGE + p] === INTERVAL ? s[SQUEEZE] : Infinity
   return s[EDGE + p] - s[PULSE]
 }
@@ -243,28 +251,22 @@ function scenery() {
 }
 const sprites = [layer(480, 500), layer(480, 500)]
 const portraits = [
-  document.querySelector('#human canvas').getContext('2d'),
-  document.querySelector('#rival canvas').getContext('2d'),
+  document.querySelector<HTMLCanvasElement>('#human canvas')!.getContext('2d')!,
+  document.querySelector<HTMLCanvasElement>('#rival canvas')!.getContext('2d')!,
 ]
 // The actors and portraits share the same pose. All reactions live outside
 // the recorded simulation, keyed to its ticks so pausing also holds a pose.
-const poses = [{}, {}]
+const restingPose = () => ({ kick: -100, aim: -100, relief: -100, danger: 0, stretch: 0, lift: 0 })
+const poses = [restingPose(), restingPose()]
 function resetPoses() {
   for (const pose of poses)
-    Object.assign(pose, {
-      kick: -100,
-      aim: -100,
-      relief: -100,
-      danger: 0,
-      stretch: 0,
-      lift: 0,
-    })
+    Object.assign(pose, restingPose())
 }
-function standing(a) {
+function standing(a: number) {
   return s[a + 2] * 2 > (a === YOU || s[39] ? 9 : 14) ? s[a + 1] : s[a]
 }
 // Trace the same straight lanes as the on-board warning, stopping at cover.
-function threat(p, planted = 0) {
+function threat(p: number, planted = 0) {
   let left = planted ? Infinity : edgeTime(p)
   if (s[FUSE + p] && (!planted || p === planted)) left = min(left, s[FUSE + p])
   for (const d of [-15, 1, 15, -1]) {
@@ -276,7 +278,7 @@ function threat(p, planted = 0) {
   }
   return left
 }
-function react(a, id) {
+function react(a: number, id: number) {
   const pose = poses[id]
   const danger = clip((54 - threat(standing(a))) / 32)
   if (pose.danger > 0.8 && !danger) pose.relief = s[0]
@@ -291,7 +293,7 @@ function react(a, id) {
   )
     pose.aim = s[0]
 }
-function expression(id, t) {
+function expression(id: number, t: number) {
   const pose = poses[id]
   const won = s[2] === id + 1
   const jump = won ? sin(PI * clip((clock - ended - 0.18) / 0.32)) : 0
@@ -306,7 +308,7 @@ function expression(id, t) {
   return max(0.65 * focus, 0.91 * relief, clip((sin(t * 1.77) - 0.988) * 100))
 }
 let rendered = -99
-function characters(time, force = false) {
+function characters(time: number, force = false) {
   if (!force && time - rendered < 1 / 26) return
   rendered = time
   for (let id = 0; id < 2; id++) {
@@ -360,7 +362,7 @@ function characters(time, force = false) {
     big.restore()
   }
 }
-function position(a) {
+function position(a: number) {
   const p = s[a],
     q = s[a + 1],
     f = s[a + 2] / (a === CPU && !s[39] ? 14 : 9)
@@ -368,7 +370,7 @@ function position(a) {
 }
 // Crossing is legal. Tuck both characters into the cell together so
 // neither one disappears behind the other when they share it.
-function actor(a, t, [cx, cy, f], overlap, horizontal) {
+function actor(a: number, t: number, [cx, cy, f]: number[], overlap: number, horizontal: boolean) {
   const id = +(a === CPU)
   const side = id ? 1 : -1
   const x = cx + (horizontal ? 0 : side * 32 * overlap),
@@ -407,14 +409,14 @@ function actor(a, t, [cx, cy, f], overlap, horizontal) {
   board.drawImage(c, -73, -73, 146, 152)
   board.restore()
 }
-function ring(c, x, y, rx, ry, angle, frac = 1, paper = false) {
+function ring(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, angle: number, frac = 1, paper = false) {
   for (let i = 0; i < 44 * frac; i++) {
     const a = angle + (i / 44) * TAU
     char(c, x + cos(a) * rx, y + sin(a) * ry, i % 11 ? 4 : 6, 0.7, paper, 1.4)
   }
 }
 // Pickups use the very same masks as the rules and portrait indicators.
-function upgrade(x, y, kind, t) {
+function upgrade(x: number, y: number, kind: number, t: number) {
   const shape = kind === 2 ? icons.extra : icons.kick
   const gap = 7
   halo(board, x, y, 92, 0.78)
@@ -429,13 +431,13 @@ function upgrade(x, y, kind, t) {
   })
   glint(board, x - 15, y - 20, 0.58 + sin(t * 4) * 0.32)
 }
-function rolling(p) {
+function rolling(p: number) {
   const d = s[DIR + p]
   const q = p - [0, -15, 1, 15, -1][d > 8 ? d - 8 : d > 4 ? d - 4 : d]
   const f = s[TRAVEL + p] / (d > 8 ? 2 : d > 4 ? 18 : 4)
   return [X(p) + (X(q) - X(p)) * f, Y(p) + (Y(q) - Y(p)) * f]
 }
-function bead(p, t, live) {
+function bead(p: number, t: number, live: boolean) {
   const f = s[FUSE + p] / 132,
     [x, y] = live ? rolling(p) : [X(p), Y(p) + sin(t * 3.7) * 6]
   if (!live && s[DROP + p] > 1) {
@@ -485,7 +487,7 @@ function bead(p, t, live) {
     }
   glint(board, x - 8, y - r * 0.56, 0.62 + sin(t * 4) * 0.26)
 }
-function draw(t) {
+function draw(t: number) {
   characters(
     reduce.matches ? 0 : t,
     (reduce.matches && s[0] % 5 === 0) || (!!s[2] && !fragments[0].length && !fragments[1].length),

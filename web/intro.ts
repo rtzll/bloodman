@@ -5,14 +5,14 @@ let introTime = 0,
 // The moving version does not need a 2.3 MP backing store on a phone.
 // Keep the exact aspect ratio and logical coordinates. Gameplay and the
 // printed rail retain their full resolution, even when skipping the intro.
-function sizeFaceOff(active) {
+function sizeFaceOff(active: boolean) {
   const scale = active && board.canvas.clientWidth <= 500 ? 0.5 : 1
   if (board.canvas.width === W * scale) return
   board.canvas.width = W * scale
   board.canvas.height = H * scale
   board.scale(scale, scale)
 }
-const stampLetters = {
+const stampLetters: Record<string, string[]> = {
   V: [
     '###.....###',
     '###.....###',
@@ -75,7 +75,7 @@ function printStamp() {
     )
   return c.canvas
 }
-function printBand(id) {
+function printBand(id: number) {
   const c = layer(428, 966)
   for (let j = 0; j < 80; j++) {
     const y = 8 + j * 12
@@ -88,7 +88,7 @@ function printBand(id) {
 const stamp = printStamp()
 const bands = [printBand(0), printBand(1)]
 
-function contender(id, age, release, drift) {
+function contender(id: number, age: number, release: number, drift: number) {
   if (age < 0) return
   const side = id ? -1 : 1,
     color = id ? white : red,
@@ -130,7 +130,7 @@ function faceOff() {
   const land = clip((t - 1.18) / 0.32)
   const release = land * land * (3 - 2 * land)
   const drift = clip((t - 0.55) / 0.63)
-  const seam = (y) => round((W / 2 + (H / 2 - y) * 0.25) / 8) * 8
+  const seam = (y: number) => round((W / 2 + (H / 2 - y) * 0.25) / 8) * 8
   board.save()
   board.beginPath()
   board.rect(68, 65, W - 136, H - 130)
@@ -197,7 +197,7 @@ function faceOff() {
   }
   board.restore()
 }
-function advanceIntro(dt) {
+function advanceIntro(dt: number) {
   const before = introTime
   introTime += dt
   if (before < 0.3 && introTime >= 0.3) {

@@ -28,8 +28,8 @@ const online = [
   '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/',
   read('node_modules/qrcode-generator/dist/qrcode.js'),
   transformSync(read('web/pair.ts'), { loader: 'ts' }).code.replace(/^export /gm, ''),
-  read('web/truce.js'),
-  read('web/friend.js'),
+  transformSync(read('web/truce.ts'), { loader: 'ts' }).code,
+  transformSync(read('web/friend.ts'), { loader: 'ts' }).code,
 ].join('\n')
 const page = read('index.html')
   .replace(/<meta name="description"[^>]*>/, () => meta)

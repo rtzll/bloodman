@@ -1,5 +1,5 @@
 // A phone scanning a loopback URL would look for the game on the phone.
-function showInviteOptions(hostname) {
+function showInviteOptions(hostname: string) {
   const local =
     /^(127(\.\d+){3}|(.*\.)?localhost\.?)$/.test(hostname) || hostname === '[::1]' || hostname === '0.0.0.0'
   $('qr').hidden = local
@@ -14,7 +14,7 @@ function showInviteOptions(hostname) {
 function installDuel() {
   const invite = /^#duel=([0-9a-f]{32})\.([0-9a-f]{32})$/.exec(location.hash)
   const dialog = $('invite')
-  const insert = (parent, id, label) => {
+  const insert = (parent: Element, id: string, label: string) => {
     const button = document.createElement('button')
     button.id = id
     button.textContent = label
@@ -23,16 +23,16 @@ function installDuel() {
     return button
   }
   const challenge = insert($('launch'), 'challenge', 'Challenge a friend')
-  const exit = insert(document.querySelector('nav'), 'leave', 'Leave')
+  const exit = insert(document.querySelector('nav')!, 'leave', 'Leave')
   const back = insert($('review'), 'leave-after', 'Leave')
   exit.hidden = back.hidden = true
-  const color = (seat) => (seat ? 'white' : 'red')
+  const color = (seat: number) => (seat ? 'white' : 'red')
   const waiting = document.createElement('small')
   waiting.setAttribute('role', 'status')
   waiting.hidden = true
   $('status').before(waiting)
 
-  function show(title, detail, action = '') {
+  function show(title: string, detail: string, action = '') {
     $('invite-title').textContent = title
     $('invite-detail').textContent = detail
     $('cancel').textContent =
@@ -42,22 +42,22 @@ function installDuel() {
     if (action === 'copy') showInviteOptions(location.hostname)
     else $('qr').hidden = $('share').hidden = true
     characters(0.37, true)
-    dialog.querySelectorAll('.duel-portraits canvas').forEach((el, id) => {
-      const c = el.getContext('2d')
+    dialog.querySelectorAll<HTMLCanvasElement>('.duel-portraits canvas').forEach((el, id) => {
+      const c = el.getContext('2d')!
       c.clearRect(0, 0, 270, 260)
       c.drawImage(portraits[id].canvas, 0, 0, 270, 260)
     })
     if (!dialog.open) dialog.showModal()
   }
 
-  function displayCode(link) {
+  function displayCode(link: string) {
     const code = qrcode(0, 'M')
     code.addData(link)
     code.make()
     const n = code.getModuleCount()
     const qr = $('qr')
     qr.width = qr.height = (n + 8) * 8
-    const c = qr.getContext('2d')
+    const c = qr.getContext('2d')!
     c.fillStyle = '#fff9ef'
     c.fillRect(0, 0, qr.width, qr.height)
     c.fillStyle = '#09090a'
@@ -77,7 +77,7 @@ function installDuel() {
       try {
         await navigator.share({ title: 'Bloodman', url: link })
       } catch (e) {
-        if (e.name !== 'AbortError') $('duplicate').click()
+        if (!(e instanceof DOMException) || e.name !== 'AbortError') $('duplicate').click()
       }
     }
     show('Challenge a friend', '', 'copy')
@@ -105,21 +105,21 @@ function installDuel() {
     leave()
   }
 
-  function session(isGuest) {
-    let socket,
-      room,
-      key,
-      ticket,
-      link,
-      retry,
-      deadline,
-      handshake,
+  function session(isGuest: boolean) {
+    let socket: WebSocket,
+      room: string,
+      key: string,
+      ticket: string | null,
+      link: string,
+      retry: number,
+      deadline: number,
+      handshake: number,
       stalledAt = 0,
       holding = false,
       holdSent = false,
       connected = false,
       disposed = false
-    let timeline,
+    let timeline: InstanceType<typeof PairTimeline>,
       round = 0,
       sent = 0,
       syncing = false,
@@ -136,14 +136,14 @@ function installDuel() {
         counter.className = 'wins'
         counter.setAttribute('aria-label', wins + (wins === 1 ? ' win' : ' wins'))
         counter.innerHTML = numerals[Math.floor(wins / 10)] + numerals[wins % 10]
-        const label = row.previousElementSibling
+        const label = row.previousElementSibling!
         label.replaceChildren(playerLabel(id), counter)
       })
     }
     // Only the local step and button click can play before confirmation.
     // Key by tick so repeating a prediction never repeats either sound.
-    const heard = new Map()
-    const transmit = (...data) => {
+    const heard = new Map<number, Heard>()
+    const transmit = (...data: unknown[]) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
     }
     const dispose = () => {
@@ -156,7 +156,7 @@ function installDuel() {
       socket?.close()
       document.removeEventListener('visibilitychange', visibility)
     }
-    function stop(why) {
+    function stop(why: string) {
       dispose()
       change('link')
       show(why, 'Return to the game to start a new challenge.', 'error')
@@ -215,7 +215,7 @@ function installDuel() {
       }
     }
 
-    function prepare(number, seed, offset = 0) {
+    function prepare(number: number, seed: number, offset = 0) {
       const tapes = offset && timeline ? timeline.tracks.map((track) => track.slice(0, offset)) : ['', '']
       if (tapes.some((track) => track.length !== offset)) throw Error('Missing confirmed inputs')
       round = number
@@ -259,7 +259,7 @@ function installDuel() {
       transmit('sync', round, 0)
     }
 
-    function receive(op, a, b, c, d, rtts) {
+    function receive(...[op, a, b, c, d, rtts]: RelayMessage) {
       if (op === 'seat') {
         if (a !== seat) return stop('Seat unavailable')
         clearTimeout(handshake)
@@ -433,6 +433,7 @@ function installDuel() {
       }
     }
     function guest() {
+      if (!invite) return
       room = invite[1]
       ticket = invite[2]
       key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>

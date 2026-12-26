@@ -6,8 +6,12 @@ function sinceHit() {
 function inkTick() {
   return s[0] + max(0, sinceHit() - 0.1) * 60
 }
-const fragments = [[], []]
-function shatter(id) {
+interface Fragment {
+  x: number; y: number; dx: number; dy: number; glyph: number; paper: boolean
+  shade: number; start: number; life: number; height: number
+}
+const fragments: Fragment[][] = [[], []]
+function shatter(id: number) {
   // Capture the losing pose directly from the 60 x 50 Blood print.
   const glyphs = new Uint32Array(w.memory.buffer, figPtr, 3000)
   for (let k = 0; k < glyphs.length; k += 2) {
@@ -32,7 +36,7 @@ function shatter(id) {
     })
   }
 }
-function scatter(c, id, time, onBoard) {
+function scatter(c: CanvasRenderingContext2D, id: number, time: number, onBoard: boolean) {
   for (const b of fragments[id]) {
     const u = clip((time - b.start) / b.life)
     if (!u || (!onBoard && u === 1)) continue
@@ -51,7 +55,7 @@ function scatter(c, id, time, onBoard) {
     }
   }
 }
-function knockout(id, x, y) {
+function knockout(id: number, x: number, y: number) {
   const age = sinceHit()
   const flare = sin(PI * clip((age - 0.06) / 0.24))
   board.save()

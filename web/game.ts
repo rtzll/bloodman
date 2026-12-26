@@ -1,8 +1,8 @@
-const keys = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4, KeyW: 1, KeyD: 2, KeyS: 3, KeyA: 4 }
-const held = new Map(),
+const keys: Record<string, number> = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4, KeyW: 1, KeyD: 2, KeyS: 3, KeyA: 4 }
+const held = new Map<string | number, number>(),
   old = new Int32Array(s.length)
 let mode = 'ready',
-  previous,
+  previous: string,
   buffered = 0,
   bufferTime = 0,
   slideTurn = 0,
@@ -22,16 +22,16 @@ try {
 } catch {}
 // An online build installs the invite controls. The standalone file has
 // no WebSocket code and can still play a recorded two-player tape.
-let friend = null
+let friend: FriendSession | null = null
 const controlled = () => (friend?.seat === 1 ? CPU : YOU)
-function playerLabel(id) {
+function playerLabel(id: number) {
   if (!s[39]) return id ? 'CPU' : 'You'
   if (friend) return id === friend.seat ? 'You' : 'Friend'
   return id ? 'White' : 'Red'
 }
-let saved = null,
-  recording,
-  replayInput = null,
+let saved: Round[] | null = null,
+  recording: Round,
+  replayInput: ReturnType<typeof playback> | null = null,
   shared = false
 try {
   saved = decodeMatch(localStorage.bloodmanReplay, rules)
@@ -53,7 +53,7 @@ if (location.hash.startsWith('#watch=')) {
 const shareable = location.protocol === 'https:' || location.protocol === 'http:'
 $('copy').hidden = !shareable
 const seedParam = new URL(location.href).searchParams.get('seed')
-const digits = (n) => String(min(999999, max(0, round(n)))).padStart(6, '0')
+const digits = (n: number) => String(min(999999, max(0, round(n)))).padStart(6, '0')
 function update() {
   if (!replayInput && s[1] > best) {
     best = s[1]
@@ -93,7 +93,7 @@ function controls() {
   if (friend) friend.controls()
   $('touch').inert = !!replayInput || !['ready', 'intro', 'staged', 'running'].includes(mode)
 }
-function change(next) {
+function change(next: string) {
   if (finale && next !== 'ending') clearFinale()
   if (next === 'intro') sizeFaceOff(true)
   if (mode === 'intro' && next !== mode) {
@@ -214,16 +214,16 @@ function restart() {
   reset()
   if (playNow) start()
 }
-function loadRound(round, watching = true) {
+function loadRound(round: Round, watching = true) {
   recording = round
   replayInput = watching ? playback(round) : null
   if (round.pair || friend) w.duel_pair(ptr, s.length, round.seed, round.arena)
   else w.duel_start(ptr, s.length, round.seed, round.arena, round.startScore)
-  s[RECORDING] = previousRules.get(round.originalRules) ?? 0
+  s[RECORDING] = previousRules.get(round.originalRules ?? '') ?? 0
   $('shell').classList.toggle('paired', !!s[39])
-  $('human').querySelector('b').textContent = playerLabel(0)
+  $('human').querySelector('b')!.textContent = playerLabel(0)
   const rival = playerLabel(1)
-  $('rival').querySelector('b').textContent = rival
+  $('rival').querySelector('b')!.textContent = rival
   $('rival').setAttribute('aria-label', friend ? 'White · ' + rival : rival)
   $('board').setAttribute(
     'aria-label',
@@ -254,6 +254,7 @@ function loadRound(round, watching = true) {
 }
 // Only recordings from the previous game can have multiple rounds.
 function nextReplayRound() {
+  if (!saved) return reset()
   loadRound(saved[saved.indexOf(recording) + 1])
   start()
 }
@@ -315,12 +316,12 @@ function mute() {
   controls()
   if (soundOn) interfaceCue('sound', mode)
 }
-function releaseDirection(key) {
+function releaseDirection(key: string | number) {
   const a = controlled()
   if (s[a + 2] && held.get(key) === s[a + 5]) releasedUntil = s[0] + 3
   held.delete(key)
 }
-function press(key, d) {
+function press(key: string | number, d: number) {
   if (replayInput) return
   if (mode === 'ready' || mode === 'intro') start(true)
   if (mode !== 'running' && !(friend && (mode === 'intro' || mode === 'staged'))) return
@@ -342,7 +343,7 @@ function plant() {
   if (mode === 'ready' || mode === 'intro') start(true)
   if (mode === 'running') planting = 7
 }
-function readControls() {
+function readControls(): [number, number, boolean | number] {
   const directions = [...held.values()]
   const wanted = buffered || directions.at(-1) || 0
   const forward = directions.findLast((value) => value !== wanted) || (held.size ? slideTurn : 0)
@@ -353,13 +354,13 @@ function readControls() {
       : w.duel_steer(ptr, s.length, wanted, forward)
   return [wanted, d, planting > 0]
 }
-function usedControls(wanted, d, bomb) {
+function usedControls(wanted: number, d: number, bomb: number | boolean) {
   const a = controlled()
   if (s[a + 2] === 9) slideTurn = 0
   if ((s[a + 2] === 9 && d === wanted) || --bufferTime <= 0) buffered = 0
   if (bomb) planting = s[a + 7] === 11 ? 0 : planting - 1
 }
-function feedback(heard) {
+function feedback(heard?: Heard) {
   shake *= 0.77
   if (shake < 0.1) shake = 0
   events(old, heard)
@@ -420,7 +421,7 @@ function remember() {
     localStorage.bloodmanReplay = encodeMatch(rules, saved)
   } catch {}
 }
-function loop(now) {
+function loop(now: number) {
   const dt = min(0.12, max(0, (now - last) / 1000))
   last = now
   if (mode === 'running') {
@@ -442,7 +443,7 @@ function loop(now) {
     dirty = true
     shake *= Math.exp(-20 * dt)
     if (sinceHit() >= (reduce.matches ? 0.36 : (finale?.duration ?? 1)))
-      change(replayInput && recording !== saved.at(-1) ? 'round' : 'over')
+      change(replayInput && recording !== saved?.at(-1) ? 'round' : 'over')
   } else if (mode === 'round' && replayInput && !document.hidden) {
     clock += dt
     if (clock - ended > 1.85) nextReplayRound()
@@ -474,7 +475,7 @@ for (const [id, run] of Object.entries({
   },
 })) {
   $(id).addEventListener('click', (e) => {
-    e.currentTarget.blur()
+    $(id).blur()
     if (id !== 'sound') unlock()
     run()
   })
@@ -482,7 +483,7 @@ for (const [id, run] of Object.entries({
 window.addEventListener('keydown', (e) => {
   if (friend?.dialog.open) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
-  if ((e.code === 'Space' || e.code === 'Enter') && e.target.closest?.('button,a')) return
+  if ((e.code === 'Space' || e.code === 'Enter') && e.target instanceof Element && e.target.closest('button,a')) return
   if (
     !keys[e.code] &&
     !['Space', 'KeyM', 'KeyR', 'KeyV', 'Enter', 'Escape', 'KeyP', 'Slash'].includes(e.code)
@@ -507,7 +508,7 @@ function away() {
   clear()
   if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
-  if (audio?.state === 'running') audio.suspend().catch(() => {})
+  if (audio?.state === 'running' && audio instanceof AudioContext) audio.suspend().catch(() => {})
 }
 window.addEventListener('blur', away)
 document.addEventListener('visibilitychange', () => {
@@ -525,7 +526,7 @@ $('plant').onclick = (e) => {
 window.addEventListener('hashchange', () => {
   if (!friend && /^#(watch|duel)=/.test(location.hash)) location.reload()
 })
-if (shared) loadRound(saved[0])
+if (shared && saved) loadRound(saved[0])
 else reset()
 if (typeof installDuel === 'function' && shareable) installDuel()
 requestAnimationFrame(loop)

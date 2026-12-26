@@ -6,8 +6,8 @@ const followBack = (origin: number, point: number) =>
 export class StickIntent {
   readonly unit: number
   direction: number
-  private originX: number
-  private originY: number
+  originX: number
+  originY: number
   private vx: number
   private vy: number
   private x = 0

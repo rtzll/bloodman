@@ -1,14 +1,14 @@
 // The same type atlas supplies the texture for buttons and
 // keycaps. Icon silhouettes sit on an integer grid like the heart meter.
-const print = layer(144, 120)
-print.globalAlpha = 0.16
+const hudPrint = layer(144, 120)
+hudPrint.globalAlpha = 0.16
 for (let j = 0; j < 12; j++)
   for (let i = 0; i < 18; i++) {
     const h = noise(j * 87 + i)
-    char(print, 4 + 8 * i, 5 + 10 * j, [10, 18, 9, 13, 7, 5][floor(h * 6)], 0.24 * h)
+    char(hudPrint, 4 + 8 * i, 5 + 10 * j, [10, 18, 9, 13, 7, 5][floor(h * 6)], 0.24 * h)
   }
-document.documentElement.style.setProperty('--ink', 'url(' + print.canvas.toDataURL() + ')')
-const icons = {
+document.documentElement.style.setProperty('--ink', 'url(' + hudPrint.canvas.toDataURL() + ')')
+const icons: Record<string, string[]> = {
   sound: [
     '......#....#.',
     '.....##.....#',
@@ -131,7 +131,7 @@ const icons = {
     '..#####',
   ],
 }
-function pixels(pattern, klass = '') {
+function pixels(pattern: string[], klass = '') {
   const w = max(...pattern.map((row) => row.length))
   let path = ''
   pattern.forEach((row, y) =>
@@ -167,9 +167,9 @@ function loadout() {
       'aria-label',
       (alive ? '1 heart' : 'Out') + (extra ? ', third drop' : '') + (kick ? ', kick' : ''),
     )
-    e.children[0].style.visibility = extra ? '' : 'hidden'
+    ;(e.children[0] as SVGElement).style.visibility = extra ? '' : 'hidden'
     e.children[1].classList.toggle('spent', !alive)
-    e.children[2].style.visibility = kick ? '' : 'hidden'
+    ;(e.children[2] as SVGElement).style.visibility = kick ? '' : 'hidden'
   })
 }
 const numerals = [
@@ -184,7 +184,7 @@ const numerals = [
   [14, 27, 27, 14, 27, 27, 14],
   [14, 27, 27, 15, 3, 27, 14],
 ].map((rows) => pixels(rows.map((bits) => bits.toString(2).padStart(5, '0').replaceAll('1', '#'))))
-function display(e, value) {
+function display(e: HTMLElement, value: number) {
   const num = digits(value)
   e.setAttribute('aria-label', num)
   e.innerHTML = [...num].map((c) => numerals[Number(c)]).join('')

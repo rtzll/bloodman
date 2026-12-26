@@ -19,7 +19,7 @@ const TOOTH = 9,
   BRUSH = 16
 const stains = new Uint8Array(165),
   walks = new Int32Array(2)
-let audio, master, send, wash, room
+let audio: AudioContext | OfflineAudioContext, master: GainNode, send: GainNode, wash: BiquadFilterNode, room: GainNode & { tone: BiquadFilterNode }
 // Offline captures advance this same clock before rendering the buffer.
 let mixOffset = 0
 const mixTime = () => audio.currentTime + mixOffset
@@ -31,7 +31,7 @@ const calls = [
 ]
 let heartbeatAt = -100,
   lastWash = -1
-const music = new Set()
+const music = new Set<AudioBufferSourceNode>()
 function cutPhrase() {
   if (!audio) return
   const now = mixTime()
@@ -56,12 +56,12 @@ function tuneArena() {
   for (const [param, value] of [
     [wash.frequency, 18000],
     [send.gain, 1],
-  ]) {
+  ] as const) {
     param.cancelScheduledValues(now)
     param.setValueAtTime(value, now)
   }
 }
-function setup(context) {
+function setup(context: AudioContext | OfflineAudioContext) {
   audio = context
   const limit = audio.createDynamicsCompressor()
   limit.threshold.value = -12
@@ -81,8 +81,7 @@ function setup(context) {
   wash.frequency.value = 18000
   wash.Q.value = -3
   wash.connect(send)
-  room = audio.createGain()
-  room.tone = audio.createBiquadFilter()
+  room = Object.assign(audio.createGain(), { tone: audio.createBiquadFilter() })
   send.connect(room).connect(room.tone)
   tuneArena()
   // Two short, dark cross-room returns. No feedback loop.
@@ -103,8 +102,8 @@ function setup(context) {
 // Build one clip at a time while the menu is idle. No audio context or
 // playback until a gesture. An early tap can request any clip immediately.
 const voiceLengths = [9600, 4800, 36000, 36000, 27000, 9000, 28800, 14400, 28800]
-const bank = new Array(voiceLengths.length + 8)
-function voiceBuffer(i) {
+const bank = new Array<AudioBuffer>(voiceLengths.length + 8)
+function voiceBuffer(i: number) {
   if (bank[i]) return bank[i]
   const n = voiceLengths[i] ?? 4800
   const clip = new AudioBuffer({ length: n, sampleRate: 48000 })
@@ -138,7 +137,7 @@ function unlock() {
   if (!audio && window.AudioContext) setup(new AudioContext({ latencyHint: 'interactive' }))
   if (audio?.state === 'suspended') audio.resume().catch(() => {})
 }
-function play(kind, pan = 0, rate = 1, vol = 1, delay = 0) {
+function play(kind: number, pan = 0, rate = 1, vol = 1, delay = 0) {
   if (!audio || !soundOn) return
   const source = audio.createBufferSource(),
     gain = audio.createGain(),
@@ -153,13 +152,13 @@ function play(kind, pan = 0, rate = 1, vol = 1, delay = 0) {
   source.start(mixTime() + delay)
   return source
 }
-function note(kind, pan, rate, level, when) {
+function note(kind: number, pan: number, rate: number, level: number, when: number) {
   const voice = play(kind, pan, rate, level, when)
   if (!voice) return
   music.add(voice)
   voice.onended = () => music.delete(voice)
 }
-function entrance(id) {
+function entrance(id: number) {
   const pan = id ? 0.46 : -0.46
   const melody = id ? calls[s[5]] : [0.5, 0.74915]
   const touch = vary(0.06)
@@ -204,11 +203,11 @@ let sequence = 0,
   heat = 0,
   lastCue = -10,
   variation = 0
-function vary(amount) {
+function vary(amount: number) {
   variation += 1
   return 1 + amount * (2 * noise(17 + variation * 87) - 1)
 }
-function interfaceCue(next, from) {
+function interfaceCue(next: string, from: string) {
   if (!audio || !soundOn || document.hidden) return
   const now = mixTime(),
     dt = now - lastCue
@@ -232,7 +231,7 @@ function interfaceCue(next, from) {
     if (sequence > 1) play(WET, -0.16, rate, 0.28 * gain, 0.024)
   }
 }
-for (const button of document.querySelectorAll('nav button,#start,#panel button')) {
+for (const button of document.querySelectorAll<HTMLButtonElement>('nav button,#start,#panel button')) {
   button.addEventListener('pointerenter', (e) => {
     if (
       e.pointerType !== 'mouse' ||
@@ -245,7 +244,7 @@ for (const button of document.querySelectorAll('nav button,#start,#panel button'
     play(TOOTH, pan, vary(0.16), 0.31)
   })
 }
-function footstep(a, previousHeading) {
+function footstep(a: number, previousHeading: number) {
   const id = +(a === CPU)
   const p = s[a],
     pan = (X(p) / W - 0.5) * 1.3,
@@ -258,11 +257,11 @@ function footstep(a, previousHeading) {
   else play(BEAT, pan, rate * 2, level * 0.18, 0.023)
 }
 const tickTimes = [90, 60, 35, 18, 8]
-const fusePitch = (p) => (s[OWNER + p] === YOU ? 1 : 0.76) * vary(0.044)
-function plantClick(p, pitch = fusePitch(p)) {
+const fusePitch = (p: number) => (s[OWNER + p] === YOU ? 1 : 0.76) * vary(0.044)
+function plantClick(p: number, pitch = fusePitch(p)) {
   play(STOP, (X(p) / W - 0.5) * 1.6, 0.83 * pitch, 0.9)
 }
-function fuse(p, pan, clicked) {
+function fuse(p: number, pan: number, clicked: boolean) {
   const mine = s[OWNER + p] === YOU
   const pitch = fusePitch(p)
   if (s[FUSE + p] === 133) {
@@ -280,7 +279,7 @@ function fuse(p, pan, clicked) {
   play(k % 2 ? PAPER : TOOTH, pan, rate, 0.77)
   if (k === 4) play(LIFT, pan, rate * 0.7, 1.1, 0.035)
 }
-function kickSound(p, direction) {
+function kickSound(p: number, direction: number) {
   const pan = (X(p) / W - 0.5) * 1.6,
     drift = direction === 4 ? -0.24 : direction === 2 ? 0.24 : 0
   const rate = vary(0.095)
@@ -288,7 +287,7 @@ function kickSound(p, direction) {
   play(WET, pan + drift, 1.48 * rate, 0.54, 0.018)
   play(BRUSH, pan + drift, 0.8 * rate, 0.63, 0.035)
 }
-function impact(p, pan, index) {
+function impact(p: number, pan: number, index: number) {
   const power = s[REACH + p] === 4,
     rate = (power ? 0.79 : 1) * vary(0.095)
   const depth = s[LINK + p]
@@ -320,14 +319,14 @@ function impact(p, pan, index) {
     )
   }
 }
-function fracture(p, pan, i) {
+function fracture(p: number, pan: number, i: number) {
   const rate = [1, 1.1892, 1.4983, 2][i % 4] * vary(0.017)
   play(TOOTH, pan, rate * 0.7, 1.17, 0.014 + i * 0.012)
   play(BRUSH, pan, 0.75 * rate, 0.76, 0.036 + i * 0.015)
   if ([YOU, BACK].includes(s[SOURCE + p]) && (s[5] !== 2 || !old[ZONE + p]))
     play(GLASS, pan, rate, i < 3 ? 0.43 : 0.19, 0.072 + i * 0.046)
 }
-function outcome(result) {
+function outcome(result: number) {
   if (!reduce.matches && audio && soundOn) {
     // Drop the room for a beat, leaving space for the paper to break.
     const now = mixTime()
@@ -355,7 +354,7 @@ function outcome(result) {
         note(BEAT, 0.05, 1.14, 0.5, at + 0.16)
       }
       note(GLASS, pan, call[0], 0.57, at)
-      note(GLASS, pan, call.at(-1), 0.49, at + (finale ? 0.16 : 0.09))
+      note(GLASS, pan, call.at(-1)!, 0.49, at + (finale ? 0.16 : 0.09))
       note([PIN, WET, BRUSH, BEAT][i], pan, 1, 0.46, at)
     }
     const resolve = finale ? resolveAt : delay + 0.85

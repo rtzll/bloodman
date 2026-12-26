@@ -29,14 +29,14 @@ function finishArena() {
     } catch {}
   }
 }
-function drawArena(t) {
+function drawArena(t: number) {
   if (s[5] === 1) drawCurrent(t)
   if (s[5] === 2 && !s[PULSE]) drawClot(t)
   if (s[5] === 3 && !s[PULSE]) drawSystole(t)
 }
 // Flow is made from the same type atlas as the board. Leave a dark gap
 // around pillars and unopened crates. Chevrons also work with motion off.
-function drawCurrent(t) {
+function drawCurrent(t: number) {
   for (const p of cells) {
     if (!s[ZONE + p] || s[TILE + p] || s[EDGE + p] <= s[PULSE]) continue
     const sign = s[ZONE + p] === 2 ? 1 : -1
@@ -70,7 +70,7 @@ function drawCurrent(t) {
 }
 // Print tendrils around intact crates once, then knit loose fibres
 // towards the center of a missing tile before its outline hardens.
-function fibres(c, p, progress) {
+function fibres(c: CanvasRenderingContext2D, p: number, progress: number) {
   for (let j = 0; j < 12; j++) {
     const seed = p * 47 + j
     const a = (TAU * (j + noise(seed))) / 12
@@ -86,7 +86,7 @@ function fibres(c, p, progress) {
     }
   }
 }
-function drawClot(t) {
+function drawClot(t: number) {
   for (const p of cells) {
     const left = s[ZONE + p]
     if (left < 1 || s[FIRE + p] || s[FUSE + p] || s[DROP + p]) continue
@@ -108,7 +108,7 @@ function drawClot(t) {
   }
 }
 
-function drawSystole(t) {
+function drawSystole(t: number) {
   // A soft wave crosses the floor on each double beat. Only the
   // existing brackets at the perimeter signal a lethal boundary.
   const phase = mode === 'ready' ? t : s[0] / 60

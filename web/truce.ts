@@ -26,13 +26,13 @@ function stillFriends() {
     return c.canvas
   })
   const sides = [$('human'), $('rival')]
-  let still
+  let still: CanvasRenderingContext2D | undefined
   playFinale(end, drawTruce, () => {
     for (const el of sides) el.style.opacity = ''
   })
-  if (finale.audioStart != null) finale.audioStart -= age
+  if (finale?.audioStart != null) finale.audioStart -= age
   // Schedule from the deciding hit, even when confirmation takes a few frames.
-  const cue = (t, kind, pitch, volume, pan = 0) => note(kind, pan, pitch, volume, t - age)
+  const cue = (t: number, kind: number, pitch: number, volume: number, pan = 0) => note(kind, pan, pitch, volume, t - age)
   for (let i = 0; i < 6; i++)
     cue(0.69 + i * 0.12, i % 2 ? PAPER : TOOTH, 0.82 + i * 0.09, 0.74, i % 2 ? 0.46 : -0.46)
   cue(1.33, PLANT, 1.43, 0.75, -0.26)
@@ -64,13 +64,13 @@ function stillFriends() {
   cue(4.63, BEAT, 1, 0.55)
   cue(4.8, BEAT, 1.19, 0.35)
 
-  const step = (t, start, stop) => easeInk((t - start) / (stop - start))
-  const arc = (u) => 4 * u * (1 - u)
-  function heart(x, y, size, paper = false) {
+  const step = (t: number, start: number, stop: number) => easeInk((t - start) / (stop - start))
+  const arc = (u: number) => 4 * u * (1 - u)
+  function heart(x: number, y: number, size: number, paper = false) {
     board.drawImage(hearts[+paper], x - size * 0.55, y - size * 0.5, size * 1.1, size)
   }
 
-  function drop(id, t) {
+  function drop(id: number, t: number) {
     const arrive = step(t, 0.5 + id * 0.09, 1.32)
     const walk = sin(3 * PI * arrive)
     const kickOut = id ? step(t, 2.92, kick) * (1 - step(t, 3.14, 3.43)) : 0
@@ -137,7 +137,7 @@ function stillFriends() {
     board.restore()
   }
 
-  function gift(t) {
+  function gift(t: number) {
     if (t <= 1.29 || t >= pop) return
     const offer = step(t, 1.71, 2.21)
     const fall = clip((t - 2.74) / (kick - 2.74))
@@ -150,7 +150,7 @@ function stillFriends() {
       for (let i = 1; i <= 14; i++) {
         const f = step(t - i * 0.015, 1.71, 2.21)
         if (f > 0 && f < 1)
-          char(board, 766 + 282 * f, 618 - arc(f) * 209 + 21 * sin(i), i % 3 ? 6 : 12, 1 - i / 15, i % 2, 1.9)
+          char(board, 766 + 282 * f, 618 - arc(f) * 209 + 21 * sin(i), i % 3 ? 6 : 12, 1 - i / 15, !!(i % 2), 1.9)
       }
     }
     if (back > 0 && back < 1) {
@@ -165,7 +165,7 @@ function stillFriends() {
     glint(board, 1080, 735, 3 * arc(step(t, kick - 0.05, kick + 0.09)), true)
   }
 
-  function confetti(t) {
+  function confetti(t: number) {
     const age = t - pop
     if (age < 0) return
     const flash = 1 - step(age, 0, 0.26)
@@ -196,13 +196,13 @@ function stillFriends() {
     }
   }
 
-  function drawTruce(t) {
+  function drawTruce(t: number) {
     if (!still) {
       still = layer(W, H)
       still.drawImage(board.canvas, 0, 0)
     }
     const amount = step(t, 0.4, 0.75) * (1 - step(t, 4.96, end))
-    for (const el of sides) el.style.opacity = 1 - amount
+    for (const el of sides) el.style.opacity = String(1 - amount)
     board.clearRect(0, 0, W, H)
     board.save()
     board.globalAlpha = t < 1 ? 1 - amount : (1 - amount) * 0.09

@@ -3,10 +3,10 @@
 const pad = $('pad')
 const grip = $('grip')
 const arrows = [...pad.querySelectorAll('button')]
-let stick = null
+let stick: { id: number; x: number; y: number; size: number; intent: InstanceType<typeof StickIntent>; direction: number } | null = null
 
-function steerStick(direction) {
-  if (stick.direction === direction) return
+function steerStick(direction: number) {
+  if (!stick || stick.direction === direction) return
   const previous = stick.direction
   stick.direction = direction
   if (direction) press(stick.id, direction)
@@ -18,7 +18,7 @@ function steerStick(direction) {
   for (const arrow of arrows) arrow.classList.toggle('pressed', Number(arrow.dataset.dir) === direction)
 }
 
-function moveStick(e) {
+function moveStick(e: PointerEvent) {
   if (e.pointerId !== stick?.id) return
   const rawX = e.clientX - stick.x
   const rawY = e.clientY - stick.y

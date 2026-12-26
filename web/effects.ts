@@ -1,13 +1,14 @@
 const spray = new Float32Array(w.memory.buffer, sprayPtr, 288)
-let bursts = [],
-  points = [],
+type Heard = { step: number | false; plant: number | false }
+let bursts: { p: number; dx: number; dy: number; seed: number; t: number; last: number }[] = [],
+  points: { p: number; text: string; t: number }[] = [],
   shake = 0
-function award(p, text) {
+function award(p: number, text: string) {
   points.push({ p, text, t: s[0] })
 }
 // The liquid is harmless as soon as the white core disappears. Stamps are
 // permanent for the duel. Lightly lift old pigment before each new impact.
-function puddle(p, seed) {
+function puddle(p: number, seed: number) {
   const x = X(p),
     y = Y(p)
   halo(smears, x, y, 93, 0.19)
@@ -20,12 +21,12 @@ function puddle(p, seed) {
     char(smears, px, py, [9, 15, 7, 10, 5][i % 5], 0.12 + 0.14 * noise(seed + i) + 0.07 * (1 - h))
   }
 }
-function splash(p, dx, dy) {
+function splash(p: number, dx: number, dy: number) {
   const seed = s[0] * 193 + p
   puddle(p, seed)
   if (!reduce.matches) bursts.push({ p, dx, dy, seed, t: s[0], last: -1 })
 }
-function events(old, heard) {
+function events(old: Int32Array, heard?: Heard) {
   let rebuild = false,
     count = 0,
     boxes = 0
@@ -123,7 +124,7 @@ function events(old, heard) {
 }
 // Only the next ring pulses. A solid field of dark crosshatches marks
 // lost ground, with brighter marks on the safe side of the boundary.
-function perimeter(t) {
+function perimeter(t: number) {
   for (const p of cells) {
     const left = edgeTime(p)
     if (left <= 0 || left > INTERVAL) continue
@@ -139,7 +140,7 @@ function perimeter(t) {
     }
   }
 }
-function warning(p) {
+function warning(p: number) {
   const hue = s[OWNER + p] !== YOU,
     v = 1 - (s[FUSE + p] - 1) / 132
   for (const d of [1, -1, 15, -15]) {
@@ -195,12 +196,12 @@ function imminentLanes() {
     }
   }
 }
-function flash(p) {
+function flash(p: number) {
   const x = X(p),
     y = Y(p),
     f = (s[FIRE + p] - (inkTick() - s[0])) / 24
   if (f <= 0) return
-  const lit = (q) => s[FIRE + q] > 0
+  const lit = (q: number) => s[FIRE + q] > 0
   halo(board, x, y, 173, 0.5 + 0.48 * f)
   halo(board, x, y, 82, f * 0.85, pearl)
   for (let j = -6; j <= 6; j++)
@@ -224,7 +225,7 @@ function flash(p) {
       )
     }
 }
-function effects(t) {
+function effects(t: number) {
   for (let p of cells) if (s[FIRE + p] > 0) flash(p)
   for (let b of bursts) {
     const elapsed = (inkTick() - b.t) / 60

@@ -16,7 +16,7 @@ try {
       if (!!finale !== campaign || $('skip').hidden === campaign) throw Error('unexpected finale')
       for (let j = 0; j < (campaign ? 44 : 11) && mode === 'ending'; j++) {
         loop(last + 110)
-        if (campaign && j === 14 && !(finale?.ink.length > 3000)) throw Error('missing heart print')
+        if (campaign && j === 14 && !(finale?.image?.ink.length > 3000)) throw Error('missing heart print')
         if (j === 2 && !reduce.matches) {
           for (const id of [0, 1]) {
             if (s[2] !== id + 1 && fragments[id].length < 200) throw Error('missing knockout ink')

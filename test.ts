@@ -1,3 +1,4 @@
+import { transformSync } from 'esbuild'
 import { stateWords } from './web/replay.ts'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -12,7 +13,7 @@ const page = readFileSync('index.html', 'utf8')
 assert(page.includes(bytes.toString('base64')))
 assert(page.includes('data:image/svg+xml;base64,' + readFileSync('web/favicon.svg').toString('base64')))
 for (let file of ['art', 'effects', 'hud', 'audio', 'arenas', 'finish', 'finale', 'intro', 'game'])
-  assert(page.includes(readFileSync('web/' + file + '.js', 'utf8')))
+  assert(page.includes(transformSync(readFileSync('web/' + file + '.ts', 'utf8'), {loader: 'ts'}).code))
 assert(!page.includes('<script src='))
 for (const notice of [
   'LICENSE',

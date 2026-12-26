@@ -4,29 +4,38 @@ const downbeats = [1.32, 1.94, 2.56, 3.18]
 const resolveAt = 3.7,
   landAt = 4.46,
   finaleLength = 4.65
-let finale = null
-function playFinale(duration, draw, cleanup) {
+interface Finale {
+  duration: number
+  audioStart?: number
+  draw: (time: number) => void
+  cleanup: () => void
+  life?: HTMLElement
+  image?: ReturnType<typeof gatherInk>
+}
+let finale: Finale | null = null
+function playFinale(duration: number, draw: (time: number) => void, cleanup: () => void) {
   finale = { duration, draw, cleanup, audioStart: audio?.currentTime }
   $('skip').hidden = false
 }
 function beginFinale() {
   if (reduce.matches || replayInput || practice >= 0 || s[39] || s[2] !== 1 || s[5] !== arenas.length - 1)
     return
-  const life = lives[0].children[1]
+  const life = lives[0].children[1] as HTMLElement
   playFinale(finaleLength, pulseHeart, () => {
     life.style.transform = life.style.opacity = life.style.filter = ''
     $('human').style.zIndex = $('rail').style.opacity = ''
   })
-  finale.life = life
+  finale!.life = life
   $('human').style.zIndex = '2'
 }
 function clearFinale() {
+  if (!finale) return
   if (sinceHit() < finale.duration) cutPhrase()
   finale.cleanup()
   finale = null
   rendered = -99
 }
-const easeInk = (t) => {
+const easeInk = (t: number) => {
   const x = clip(t)
   return x * x * (3 - 2 * x)
 }
@@ -36,7 +45,7 @@ const easeInk = (t) => {
 function heartPrint() {
   const c = layer(180, 230)
   c.scale(0.25, 0.25)
-  function muscle(outline, x, y, radius, light) {
+  function muscle(outline: string, x: number, y: number, radius: number, light: string) {
     const g = c.createRadialGradient(x, y, 0, x, y, radius)
     for (const [at, ink] of [
       [0, light],
@@ -44,12 +53,12 @@ function heartPrint() {
       [0.65, '#8e0000'],
       [0.93, '#340000'],
       [1, '#750000'],
-    ])
+    ] as const)
       g.addColorStop(at, ink)
     c.fillStyle = g
     c.fill(new Path2D(outline))
   }
-  function line(path, width, ink, x = 0, y = 0) {
+  function line(path: Path2D, width: number, ink: string, x = 0, y = 0) {
     c.save()
     c.translate(x, y)
     c.lineWidth = width
@@ -57,7 +66,7 @@ function heartPrint() {
     c.stroke(path)
     c.restore()
   }
-  function vessel(route, width) {
+  function vessel(route: string, width: number) {
     const p = new Path2D(route)
     line(p, width, '#430000')
     line(p, width * 0.79, '#8d0000', -width * 0.09)
@@ -135,7 +144,7 @@ function heartPrint() {
     ['M249 406 Q173 451 166 526', 9],
     ['M382 605 L307 606 L255 632', 9],
     ['M491 379 Q533 381 553 436 L600 483', 9],
-  ]) {
+  ] as const) {
     const p = new Path2D(route)
     line(p, width * 1.7, '#370000')
     line(p, width * 0.75, '#b70000', -width * 0.4)
@@ -166,7 +175,7 @@ function gatherInk() {
     for (let x = 1; x < 180; x += 2) {
       const i = (floor(y) * 180 + x) * 4
       if (relief[i + 3] < 100) continue
-      const k = ink.length,
+      const k: number = ink.length,
         r = noise(k * 13)
       const u = (x - 90) * 4,
         v = (y - 115) * 4
@@ -186,13 +195,14 @@ function gatherInk() {
   return { still, ink }
 }
 
-function pulseHeart(t) {
-  if (!finale.still) Object.assign(finale, gatherInk())
-  const { still, ink, life } = finale
+function pulseHeart(t: number) {
+  if (!finale?.life) return
+  const { life } = finale
+  const { still, ink } = finale.image ??= gatherInk()
   const enter = easeInk((t - 0.4) / 0.7)
   const fold = easeInk((t - resolveAt + 0.12) / 0.46)
   const fly = easeInk((t - resolveAt - 0.27) / 0.52)
-  $('rail').style.opacity = fly
+  $('rail').style.opacity = String(fly)
   board.clearRect(0, 0, W, H)
   board.save()
   board.globalAlpha = 1 - enter
@@ -204,7 +214,7 @@ function pulseHeart(t) {
   board.globalAlpha = 1
   board.translate(W / 2, H / 2)
   const beat = t - (downbeats.findLast((at) => t >= at) ?? -5)
-  const thump = (age) => (age < 0 ? 0 : (1 - Math.exp(-age * 50)) * Math.exp(-age * 9))
+  const thump = (age: number) => (age < 0 ? 0 : (1 - Math.exp(-age * 50)) * Math.exp(-age * 9))
   const squeeze = thump(beat) + 0.56 * thump(beat - 0.16)
   const wave = beat * 1420
   const size = 1 - fold * 0.97
@@ -273,10 +283,10 @@ function pulseHeart(t) {
   }
   board.restore()
   // Move the real HUD heart. Its destination changes on narrow screens.
-  if (!fold) life.style.opacity = 1 - enter
+  if (!fold) life.style.opacity = String(1 - enter)
   else {
     const box = $('board').getBoundingClientRect()
-    const slot = life.parentElement.getBoundingClientRect()
+    const slot = life.parentElement!.getBoundingClientRect()
     const dx = (box.x + box.width / 2 - slot.x - slot.width / 2) * (1 - fly)
     const dy = (box.y + box.height / 2 - slot.y - slot.height / 2) * (1 - fly)
     life.style.transform =
@@ -287,7 +297,7 @@ function pulseHeart(t) {
       'px) scale(' +
       (1 + (1 - fly) * fold * 2.5 + thump(t - landAt)) +
       ')'
-    life.style.opacity = clip((fold - 0.52) * 2.2)
+    life.style.opacity = String(clip((fold - 0.52) * 2.2))
     life.style.filter = 'drop-shadow(0 0 5px #ff153680)'
   }
 }

@@ -42,7 +42,7 @@ A series lasts ten rounds. Each win earns one point. Draws count as a round and 
 
 - **One clock.** The [Blood engine](engine/duel.blood) runs at 60 ticks per second. A replay stores the seed, arena, score, rules version and your inputs. [The rival](engine/rival.blood) makes its decisions again on every playback.
 - **Two scales.** The [same 60 × 50 grid](engine/ink.blood) draws the tiny figures on the board and their close-ups. The arena, buttons and keycaps share a sheet of glyphs.
-- **Nine voices.** [Blood synthesizes](engine/sound.blood) the wick, thumps, splashes and other sounds. [Web Audio](web/audio.js) places them across the board. Try pausing and resuming a few times to hear the pitch change.
+- **Nine voices.** [Blood synthesizes](engine/sound.blood) the wick, thumps, splashes and other sounds. [Web Audio](web/audio.ts) places them across the board. Try pausing and resuming a few times to hear the pitch change.
 
 The trailer follows three seeded matches against the game’s CPU. Red’s inputs are scripted. The camera moves, close-ups and slow motion are part of the edit.
 
