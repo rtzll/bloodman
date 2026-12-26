@@ -432,7 +432,7 @@ function loop(now: number) {
   } else if (mode === 'round' && replayInput && !document.hidden) {
     clock += dt
     if (clock - ended > 1.85) nextReplayRound()
-  } else if (mode === 'ready' && !reduce.matches) {
+  } else if (mode === 'ready' && !reduce.matches && !friend?.dialog.open) {
     clock += dt
     if (now - lastDraw >= 1000 / 30) dirty = true
   }
