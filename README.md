@@ -1,10 +1,12 @@
 # Bloodman
 
-A one-hit arcade duel written in [Blood](https://blood-lang.org/). One CPU opponent changes tactics across four arenas. Play offline in a single HTML file.
+A one-hit arcade duel written in [Blood](https://blood-lang.org/). Outplay the CPU across four arenas or send a friend a private duel link.
+
+**[Play Bloodman](https://bloodman.christianrotzoll.com/)** · [Play offline](#play-offline) · [Challenge a friend](#challenge-a-friend)
 
 [![Red and white lock eyes, face off and land in opposite corners of the arena.](docs/demo.gif)](docs/demo.mp4)
 
-[Watch with sound · 20 seconds](docs/demo.mp4) · [Play offline](#play-offline) · [Challenge a friend](#challenge-a-friend) · [Field guide](docs/guide.md)
+[Watch with sound · 20 seconds](docs/demo.mp4) · [Field guide](docs/guide.md)
 
 ## Play offline
 
@@ -26,11 +28,11 @@ The [field guide](docs/guide.md) covers pickups, scoring, all four arenas and a 
 
 ## Challenge a friend
 
-With Node 26 installed, run `npm ci` and `npm run dev`, then open [Bloodman](http://127.0.0.1:5193/). Choose **Challenge a friend**. Open the invitation in a second window on this computer so both games stay visible. The friend taps **Play** to claim white. Red starts at the top left, white at the bottom right.
+Open [Bloodman](https://bloodman.christianrotzoll.com/) and choose **Challenge a friend**. Send the link or let your friend scan the QR code. The invitation expires after five minutes. The first guest to tap **Play** takes white. Red starts at the top left, white at the bottom right.
 
 The first duel takes place in Pulse. If both players want a **Rematch**, a fresh board opens in the next arena. After Systole you return to Pulse. Duels leave the solo campaign and best score alone. **Leave** ends a duel for both players.
 
-**Playing with a phone?** On trusted Wi-Fi, run `npm run dev:lan` and open the printed address on your computer. Choose **Challenge a friend** and scan the new QR code with your phone. A link from `127.0.0.1` works only on the computer that created it. See [testing with a phone](docs/guide.md#testing-with-a-phone).
+**Local development.** With Node 26 installed, run `npm ci` and `npm run dev`, then open [localhost](http://127.0.0.1:5193/). Open the invitation in a second window and keep both games visible. To try it on another device on trusted Wi-Fi, see [testing with a phone](docs/guide.md#testing-with-a-phone).
 
 ## Under the hood
 

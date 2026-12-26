@@ -9,7 +9,9 @@
     "build:online": "node pack.mjs && node relay/site.mjs",
     "dev": "npm run build:online && node relay/dev.mjs",
     "dev:lan": "npm run dev -- --lan",
-    "check:package": "npm run build:online && node relay/build.mjs && cf deploy --prebuilt --dry-run",
+    "build": "npm run build:online && node relay/build.mjs",
+    "check:package": "npm run build && cf deploy --prebuilt --dry-run",
+    "deploy": "cf deploy --prebuilt",
     "test:online": "npm run build:online && node relay/browser.mjs"
   },
   "devDependencies": {

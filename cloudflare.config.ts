@@ -5,6 +5,7 @@ export default defineConfig({
     name: 'bloodman',
     entrypoint: './relay/worker.ts',
     compatibilityDate: '2026-12-01',
+    domains: ['bloodman.christianrotzoll.com'],
     workersDev: false,
     previewUrls: false,
     exports: { Duel: exports.durableObject({ storage: 'sqlite' }) },

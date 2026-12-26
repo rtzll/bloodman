@@ -1,4 +1,4 @@
-// cf consumes a prebuilt Worker and a single static HTML asset. There is
+// cf consumes a prebuilt Worker, the game page and its share card. There is
 // deliberately no Wasm module in the server manifest.
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -17,7 +17,8 @@ const bundle = getWorkerBundleDir(root)
 const code = stripTypeScriptTypes(await readFile(config.entrypoint, 'utf8'))
 await mkdir(bundle, { recursive: true })
 await writeFile(join(bundle, 'worker.mjs'), code)
-await writeAssets({ root, sourceDirectory: 'dist', filter: (path) => path === 'index.html' })
+const assets = new Set(['index.html', 'preview.jpg'])
+await writeAssets({ root, sourceDirectory: 'dist', filter: (path) => assets.has(path) })
 await writeWorkerConfig({
   root,
   config,
