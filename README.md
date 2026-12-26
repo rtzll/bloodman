@@ -30,7 +30,9 @@ The [field guide](docs/guide.md) covers pickups, scoring, all four arenas and a 
 
 ## Challenge a friend
 
-Already played a solo round? Tap the house beside the speaker or press **Esc** on the result screen. Your arena progress and last replay stay saved.
+Playing against the CPU? Pause and choose **Challenge a friend**. Cancel the invitation to resume right where you left off. Once your friend joins, the duel replaces the paused round.
+
+On the result screen, tap the house beside the speaker or press **Esc** to return to the start. Your arena progress and last replay stay saved.
 
 Open [Bloodman](https://bloodman.christianrotzoll.com/) and choose **Challenge a friend**. Send the link or let your friend scan the QR code. The invitation expires after five minutes. The first guest to tap **Play** takes white. Red starts at the top left, white at the bottom right.
 

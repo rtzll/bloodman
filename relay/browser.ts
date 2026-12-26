@@ -89,6 +89,31 @@ try {
   assert.equal(await white.locator('#startup').count(), 0)
   // Try solo first, lose, then invite from the same tab without reloading.
   await white.tap('#plant')
+  if (!live) {
+    // Cancel with a live fuse. Even restarting the same seed would lose
+    // the remaining fuse time and the replay's input history.
+    await white.waitForFunction(() => s[FUSE + s[YOU]] > 0)
+    await white.tap('#pause')
+    await wait(white, 'paused')
+    await photo(white, 'paused')
+    const buttons = white.locator('#panel button:visible')
+    assert.deepEqual(await buttons.allTextContents(), ['Resume', 'Restart arena', 'Challenge a friend'])
+    assert(await buttons.evaluateAll((items) => {
+      const bounds = items.map((button) => button.getBoundingClientRect())
+      return bounds.every((rect, i) => !i || rect.top >= bounds[i - 1].bottom)
+    }))
+    const snapshot = () => white.evaluate(() => ({ state: Array.from(s), recording, clock }))
+    const paused = await snapshot()
+    await white.tap('#pause-challenge')
+    await white.waitForSelector('#duplicate')
+    await white.tap('#cancel')
+    await wait(white, 'paused')
+    assert.deepEqual(await snapshot(), paused)
+    assert(await white.evaluate(() => !friend && !held.size && !$('invite').open))
+    await white.tap('#go')
+    await wait(white, 'running')
+    console.log('Canceled invitation preserved the paused CPU round, live fuse and recording')
+  }
   await wait(white, 'over')
   assert.equal(await white.textContent('#message h2'), 'CPU wins')
   await photo(white, 'solo-loss')
@@ -178,7 +203,12 @@ try {
     console.log('Copy and Share work while QR is pending, and Copy survives encoder failure')
   }
   await photo(red, 'ready')
-  await red.click('#challenge')
+  if (live) await red.click('#challenge')
+  else {
+    await red.keyboard.press('ArrowRight')
+    await red.click('#pause')
+    await red.click('#pause-challenge')
+  }
   await red.waitForSelector('#duplicate')
   await red.waitForSelector('#qr')
   await photo(red, 'invite')

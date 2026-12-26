@@ -16,7 +16,9 @@ function installDuel() {
     parent.append(button)
     return button
   }
-  const challenge = insert($('launch'), 'challenge', 'Challenge a friend')
+  const challengeLabel = 'Challenge a friend'
+  const challenge = insert($('launch'), 'challenge', challengeLabel)
+  const pauseChallenge = insert($('panel'), 'pause-challenge', challengeLabel)
   const exit = insert(document.querySelector('nav')!, 'leave', 'Leave')
   const back = insert($('review'), 'leave-after', 'Leave')
   exit.hidden = back.hidden = true
@@ -34,7 +36,7 @@ function installDuel() {
     $('join').hidden = action !== 'join'
     $('duplicate').hidden = action !== 'copy'
     $('qr').hidden = $('share').hidden = true
-    characters(0.37, true)
+    if (mode !== 'paused') characters(0.37, true)
     dialog.querySelectorAll<HTMLCanvasElement>('.duel-portraits canvas').forEach((el, id) => {
       const c = el.getContext('2d')!
       c.clearRect(0, 0, 270, 260)
@@ -57,7 +59,7 @@ function installDuel() {
     const detail = remote
       ? 'Send the link to play as white.'
       : 'Open the link in a second window on this device.'
-    show('Challenge a friend', detail, 'copy')
+    show(challengeLabel, detail, 'copy')
     $('share').hidden = !remote || !navigator.share
     $('duplicate').focus()
   }
@@ -74,6 +76,12 @@ function installDuel() {
     delete $('shell').dataset.seat
     $('duplicate').onclick = $('share').onclick = $('join').onclick = null
     if (location.hash.startsWith('#duel=')) history.replaceState(null, '', location.pathname)
+    // The solo board and its recording stay paused until the relay starts a duel.
+    if (mode === 'paused') {
+      interfaceCue('paused', 'help')
+      $('go').focus({ preventScroll: true })
+      return
+    }
     reset()
     challenge.focus()
   }
@@ -121,7 +129,7 @@ function installDuel() {
     }
     function stop(why: string) {
       dispose()
-      change('link')
+      if (mode !== 'paused') change('link')
       show(why, 'Return to the game to start a new challenge.', 'error')
     }
 
@@ -150,7 +158,7 @@ function installDuel() {
           canResume: () => !!timeline && (phase === 'playing' || phase === 'checking'),
           onWait() {
             flow = 'reconnecting'
-            change('link')
+            if (mode !== 'paused') change('link')
             show('Reconnecting', 'Waiting for both drops to return…', 'wait')
           },
         },
@@ -354,7 +362,7 @@ function installDuel() {
       back.hidden = mode !== 'over'
     }
     function host() {
-      show('Challenge a friend', 'Creating a private link…')
+      show(challengeLabel, 'Creating a private link…')
       if (canScan(location.hostname)) encoder = Platform.runPromise(loadQR)
       connect()
     }
@@ -374,8 +382,8 @@ function installDuel() {
     }
     return { seat, dialog, host, guest, controls, primary, ready, advance, result, dispose }
   }
-  challenge.onclick = () => {
-    if (friend || mode !== 'ready') return
+  challenge.onclick = pauseChallenge.onclick = () => {
+    if (friend || replayInput || (mode !== 'ready' && mode !== 'paused')) return
     unlock()
     interfaceCue('help', mode)
     friend = session(false)

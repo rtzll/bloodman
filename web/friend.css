@@ -21,8 +21,16 @@
 .paired .identity b {
   white-space: nowrap;
 }
-.watching #challenge {
+.watching #challenge,
+.watching #pause-challenge,
+main:not([data-mode='paused']) #pause-challenge {
   display: none;
+}
+[data-mode='paused']:not(.watching) #panel {
+  gap: clamp(7px, 1.35dvh, 18px);
+}
+[data-mode='paused']:not(.watching) #panel .text-btn {
+  min-height: 32px;
 }
 #challenge {
   white-space: nowrap;
