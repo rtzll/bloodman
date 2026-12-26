@@ -8,7 +8,7 @@ declare const { StickIntent }: typeof import('./steering.ts')
 declare const { DuelSeries, PairTimeline, startWait }: typeof import('./pair.ts')
 type RelayMessage = import('./protocol.ts').RelayMessage
 type PlayerMessage = import('./protocol.ts').PlayerMessage
-declare const { readRelay }: typeof import('./protocol.ts')
+declare const { startDuel }: typeof import('./session.ts')
 interface FriendSession {
   seat: number
   dialog: HTMLDialogElement

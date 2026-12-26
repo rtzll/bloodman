@@ -71,7 +71,7 @@ function installDuel() {
       }
     }
     $('share').onclick = async () => {
-      if (await Platform.share(link) === 'copy') $('duplicate').click()
+      if ((await Platform.share(link)) === 'copy') $('duplicate').click()
     }
     show('Challenge a friend', '', 'copy')
     $('duplicate').focus()
@@ -99,18 +99,11 @@ function installDuel() {
   }
 
   function session(isGuest: boolean) {
-    let socket: WebSocket,
-      room: string,
-      key: string,
-      ticket: string | null,
-      link: string,
-      retry: number,
-      deadline: number,
-      handshake: number,
-      stalledAt = 0,
+    let channel: import('./session.ts').Channel
+    let cancelConnection: (() => void) | undefined
+    let stalledAt = 0,
       holding = false,
       holdSent = false,
-      connected = false,
       disposed = false
     let timeline: InstanceType<typeof PairTimeline>,
       round = 0,
@@ -136,18 +129,11 @@ function installDuel() {
     // Only the local step and button click can play before confirmation.
     // Key by tick so repeating a prediction never repeats either sound.
     const heard = new Map<number, Heard>()
-    const transmit = (...data: PlayerMessage) => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
-    }
-    const dispose = () => {
+    const transmit = (...data: PlayerMessage) => channel.send(...data)
+    function dispose() {
       if (disposed) return
       disposed = true
-      clearTimeout(retry)
-      clearTimeout(deadline)
-      clearTimeout(handshake)
-      transmit('leave')
-      socket?.close()
-      document.removeEventListener('visibilitychange', visibility)
+      cancelConnection?.()
     }
     function stop(why: string) {
       dispose()
@@ -155,59 +141,28 @@ function installDuel() {
       show(why, 'Return to the game to start a new challenge.', 'error')
     }
 
-    function wait() {
-      if (syncing) return
-      syncing = true
-      holding = false
-      clearTimeout(deadline)
-      change('link')
-      show('Reconnecting', 'Waiting for both drops to return…', 'wait')
-      deadline = window.setTimeout(() => stop('Connection lost'), 15000)
-    }
-    function scheduleRetry() {
-      clearTimeout(retry)
-      if (!document.hidden) retry = window.setTimeout(connect, 650)
-    }
-    function interrupt() {
-      wait()
-      socket.close()
-      // The relay can release the seat seconds before the browser fires
-      // close. Retry with the same seat key while the old socket drains.
-      scheduleRetry()
-    }
-    function visibility() {
-      if (document.hidden && mode === 'running' && !finished && !syncing) interrupt()
-      else if (!document.hidden && syncing && socket?.readyState >= WebSocket.CLOSING) connect()
-    }
-    document.addEventListener('visibilitychange', visibility)
-    function connect() {
-      if (disposed || (syncing && document.hidden) || socket?.readyState <= WebSocket.OPEN) return
-      clearTimeout(retry)
-      const route = new URL('/duels/' + room, location.href)
-      route.protocol = route.protocol === 'https:' ? 'wss:' : 'ws:'
-      const ws = new WebSocket(route, ['bloodman', rules, key, ...(ticket ? [ticket] : [])])
-      socket = ws
-      handshake = window.setTimeout(() => stop('Relay unavailable'), 8000)
-      ws.onmessage = (event) => {
-        if (disposed || ws !== socket || ws.readyState !== WebSocket.OPEN) return
-        try {
-          const packet = readRelay(event.data)
-          if (!packet) return stop('Out of sync')
-          receive(...packet)
-        } catch (error) {
-          console.error(error)
-          stop('Out of sync')
-        }
-      }
-      ws.onclose = (event) => {
-        if (disposed || ws !== socket) return
-        clearTimeout(handshake)
-        if (event.code === 4000) return stop(event.reason || 'Duel ended')
-        if (!connected || !timeline || accepted)
-          return stop(isGuest ? 'Invite unavailable' : 'Connection lost')
-        wait()
-        scheduleRetry()
-      }
+    function connect(guest?: { room: string; key: string; ticket: string }) {
+      if (disposed || cancelConnection) return
+      cancelConnection = startDuel(
+        {
+          guest,
+          rules,
+          onOpen: (connection) => {
+            channel = connection
+          },
+          onInvitation: (fragment) => displayCode(location.origin + '/' + fragment),
+          onPacket: receive,
+          playing: () => mode === 'running' && !finished,
+          canResume: () => !!timeline && !accepted,
+          onWait() {
+            syncing = true
+            holding = false
+            change('link')
+            show('Reconnecting', 'Waiting for both drops to return…', 'wait')
+          },
+        },
+        stop,
+      )
     }
 
     function prepare(number: number, seed: number, offset = 0) {
@@ -246,22 +201,16 @@ function installDuel() {
       change('staged')
       // The intro and mid-game sync both use 'staged'. A late intro
       // timer must never overwrite the live “Syncing…” label.
-      setTimeout(() => {
+      channel.waitingLabel(() => {
         if (disposed || holding || mode !== 'staged') return
         waiting.textContent = 'Waiting for ' + color(1 - seat) + '…'
         waiting.hidden = false
-      }, 500)
+      })
       transmit('sync', round, 0)
     }
 
     function receive(...[op, a, b, c, d, rtts]: RelayMessage) {
-      if (op === 'seat') {
-        if (a !== seat) return stop('Seat unavailable')
-        clearTimeout(handshake)
-        connected = true
-        ticket = null
-        if (!timeline && !isGuest) displayCode(link)
-      } else if (op === 'sync') {
+      if (op === 'sync') {
         if (c) {
           if (d === 'hold' && !syncing) {
             holding = true
@@ -272,7 +221,6 @@ function installDuel() {
               waiting.textContent = 'Syncing…'
               waiting.hidden = false
             }
-            deadline = window.setTimeout(interrupt, 4000)
           }
           transmit('sync', a, a === round ? timeline?.tick ?? 0 : 0)
           return
@@ -287,7 +235,6 @@ function installDuel() {
       } else if (op === 'echo') {
         if (a === round && mode === 'intro') transmit('echo', a, b)
       } else if (op === 'go') {
-        clearTimeout(deadline)
         if (holding && d && a === round && c === timeline.tick) {
           holding = holdSent = false
           stalledAt = 0
@@ -311,8 +258,7 @@ function installDuel() {
         timeline.receive(b, c)
         dirty = true
         finish()
-      } else if (op === 'wait') wait()
-      else if (op === 'done') {
+      } else if (op === 'done') {
         if (accepted) return
         series.finish(round, s[2])
         tally()
@@ -353,7 +299,7 @@ function installDuel() {
           holdSent = true
           transmit('hold', round)
         }
-        if (now - stalledAt > 4000) interrupt()
+        if (now - stalledAt > 4000) channel.interrupt()
         return
       }
       stalledAt = 0
@@ -382,7 +328,11 @@ function installDuel() {
       const label = last && accepted ? 'Round ' + number + ' · ' + winner : 'Round ' + number + '/' + length
       const score = 'You ' + wins[seat] + ' – ' + wins[1 - seat] + ' Friend'
       $('message').innerHTML =
-        '<div class="round-label">' + label + '</div><h2>' + title + '</h2>' +
+        '<div class="round-label">' +
+        label +
+        '</div><h2>' +
+        title +
+        '</h2>' +
         (accepted ? '<div class="preview">' + score + '</div>' : '')
       $('go').disabled = !accepted || requested
       $('go').textContent = requested
@@ -390,8 +340,12 @@ function installDuel() {
         : !accepted
           ? 'Checking…'
           : offered
-            ? last ? 'Accept series' : 'Accept rematch'
-            : last ? 'New series' : 'Rematch'
+            ? last
+              ? 'Accept series'
+              : 'Accept rematch'
+            : last
+              ? 'New series'
+              : 'Rematch'
       $('copy').textContent = 'Copy replay'
     }
     function primary() {
@@ -407,31 +361,14 @@ function installDuel() {
       if (mode !== 'staged') waiting.hidden = true
       back.hidden = mode !== 'over'
     }
-    async function host() {
+    function host() {
       show('Challenge a friend', 'Creating a private link…')
-      try {
-        const response = await fetch('/duels', {
-          method: 'POST',
-          headers: { 'X-Bloodman': rules },
-          signal: AbortSignal.timeout(8000),
-        })
-        if (disposed) return
-        if (!response.ok) return stop(response.status === 429 ? 'Try again in a minute' : 'Relay unavailable')
-        const info = await response.json()
-        if (disposed) return
-        room = info.room
-        key = info.host
-        link = location.origin + '/#duel=' + room + '.' + info.invite
-        connect()
-      } catch {
-        if (!disposed) stop('Relay unavailable')
-      }
+      connect()
     }
     function guest() {
       if (!invite) return
-      room = invite[1]
-      ticket = invite[2]
-      key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      const [, room, ticket] = invite
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
         b.toString(16).padStart(2, '0'),
       ).join('')
       show('You’re white', 'Start at the bottom right.', 'join')
@@ -439,7 +376,7 @@ function installDuel() {
         unlock()
         history.replaceState(null, '', location.pathname)
         show('Joining duel', 'Waiting for red…')
-        connect()
+        connect({ room, ticket, key })
       }
     }
     return { seat, dialog, host, guest, controls, primary, ready, advance, result, dispose }
