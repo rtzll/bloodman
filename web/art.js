@@ -10,6 +10,7 @@ const ptr = alloc(stateWords),
   figPtr = alloc(60 * 50),
   buf = alloc(36000),
   sprayPtr = alloc(288),
+  warningPtr = alloc(165),
   imagePtr = alloc(480 * 500)
 const s = new Int32Array(w.memory.buffer, ptr, stateWords)
 const face = new ImageData(new Uint8ClampedArray(w.memory.buffer, imagePtr, 480 * 500 * 4), 480)
@@ -260,7 +261,7 @@ function resetPoses() {
     })
 }
 function standing(a) {
-  return s[a + 2] * 2 > (a === YOU ? 9 : 14) ? s[a + 1] : s[a]
+  return s[a + 2] * 2 > (a === YOU || s[39] ? 9 : 14) ? s[a + 1] : s[a]
 }
 // Trace the same straight lanes as the on-board warning, stopping at cover.
 function threat(p, planted = 0) {
@@ -314,7 +315,7 @@ function characters(time, force = false) {
       big = portraits[id],
       t = time + id * 1.41
     const g = s[a + 5] === 4 ? -1 : s[a + 5] === 2 ? 1 : 0
-    const swing = s[a + 2] ? sin((1 - s[a + 2] / (id ? 14 : 9)) * PI) * (s[a] % 2 ? 1 : -1) : 0
+    const swing = s[a + 2] ? sin((1 - s[a + 2] / (id && !s[39] ? 14 : 9)) * PI) * (s[a] % 2 ? 1 : -1) : 0
     const blink =
       mode === 'intro'
         ? 1 -
@@ -327,6 +328,8 @@ function characters(time, force = false) {
     if (lost && !fragments[id].length) shatter(id)
     w.duel_print(figPtr, 3000, atlasPtr, 160 * 640, imagePtr, 480 * 500)
     c.putImageData(face, 0, 0)
+    // The side portraits are hidden until the matchup ends.
+    if (mode === 'intro' && !force) continue
     big.clearRect(0, 0, 540, 520)
     const bounce = reduce.matches ? 0 : sin(t * 3.1) * 7 - abs(swing) * 25
     halo(big, 270, 240, 264, id ? 0.1 : 0.34, id ? pearl : ruby)
@@ -360,7 +363,7 @@ function characters(time, force = false) {
 function position(a) {
   const p = s[a],
     q = s[a + 1],
-    f = s[a + 2] / (a === CPU ? 14 : 9)
+    f = s[a + 2] / (a === CPU && !s[39] ? 14 : 9)
   return [X(p) + (X(q) - X(p)) * f, Y(p) + (Y(q) - Y(p)) * f, f]
 }
 // Crossing is legal. Tuck both characters into the cell together so
@@ -384,6 +387,13 @@ function actor(a, t, [cx, cy, f], overlap, horizontal) {
   const { stretch, lift } = poses[id]
   board.translate(0, 60 - lift * 0.32)
   board.scale(scale * (1 + stretch), scale * (1 - stretch))
+  // Respond on the first rendered frame, even mid-step. Lean from the
+  // feet so the shadow and collision position never anticipate a turn.
+  if (mode === 'running' && a === controlled() && !replayInput && !reduce.matches) {
+    const aim = buffered || [...held.values()].at(-1)
+    if (aim === 2 || aim === 4) board.transform(1, 0, aim === 2 ? -0.115 : 0.115, 1, 0, 0)
+    if (aim === 1 || aim === 3) board.scale(1, aim === 1 ? 1.075 : 0.925)
+  }
   board.translate(0, -60 / scale)
   board.fillStyle = '#0a090a'
   board.beginPath()
@@ -430,12 +440,12 @@ function bead(p, t, live) {
     [x, y] = live ? rolling(p) : [X(p), Y(p) + sin(t * 3.7) * 6]
   if (!live && s[DROP + p] > 1) {
     const kind = s[DROP + p]
-    if (kind === 2 ? s[YOU + 9] === 2 : !s[YOU + 4]) return upgrade(x, y, kind, t)
+    if (kind === 2 ? s[controlled() + 9] === 2 : !s[controlled() + 4]) return upgrade(x, y, kind, t)
   }
   const beat = live ? 0.5 + 0.5 * cos(f * TAU * 5) : 0
   const r = live ? 31 + 7 * beat : 22
   halo(board, x, y, live ? 120 : 82, 0.55 + 0.3 * beat)
-  if (live) warning(p)
+  if (live && s[FUSE + p] > 19) warning(p)
   const fast = s[DIR + p] > 8
   if (live && fast) halo(board, x, y, 95, 0.68, pearl)
   if (live && s[DIR + p] && (s[DIR + p] <= 4 || fast) && !reduce.matches) {
@@ -484,6 +494,12 @@ function draw(t) {
   board.save()
   if (shake) board.translate(sin(s[0] * 13) * shake, cos(s[0] * 8) * shake)
   board.drawImage(map.canvas, 0, 0)
+  if (mode === 'intro' && introTime < 1.18) {
+    // The arena only shows through once the split starts fading.
+    faceOff()
+    board.restore()
+    return
+  }
   board.drawImage(smears.canvas, 0, 0)
   if (s[5]) drawArena(t)
   if (s[PULSE] || s[SQUEEZE] > 0) perimeter(t)
@@ -498,6 +514,7 @@ function draw(t) {
     } else if (s[FUSE + p] > 0) bead(p, t, true)
     else if (s[DROP + p] && s[FIRE + p] === 0) bead(p, t, false)
   }
+  imminentLanes()
   effects(t)
   const human = position(YOU),
     rival = position(CPU)

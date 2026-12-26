@@ -446,64 +446,121 @@ h2 {
 }
 @media (pointer: coarse), (max-width: 760px) and (orientation: portrait) {
   #touch {
-    display: flex;
+    --cap: polygon(
+      0 22%, 10% 22%, 10% 10%, 22% 10%, 22% 0, 78% 0, 78% 10%, 90% 10%, 90% 22%, 100% 22%,
+      100% 78%, 90% 78%, 90% 90%, 78% 90%, 78% 100%, 22% 100%, 22% 90%, 10% 90%, 10% 78%, 0 78%
+    );
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
-    justify-content: space-around;
-    touch-action: none;
-    width: min(100%, 610px);
+    justify-items: center;
+    width: min(100%, 580px);
     justify-self: center;
+    -webkit-touch-callout: none;
   }
-  #touch button {
-    color: var(--white);
+  #touch,
+  #touch button,
+  #pad {
     touch-action: none;
-    font-size: 24px;
-    border: 1px solid #454549;
-    background: #17171a var(--ink) center/84px;
-    border-radius: 0;
+    -webkit-tap-highlight-color: transparent;
   }
   #pad {
-    display: grid;
-    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-    gap: 3px;
-    width: min(42vw, 21dvh, 195px);
+    --rim: polygon(
+      0 33%, 5% 33%, 5% 22%, 11% 22%, 11% 15%, 15% 15%, 15% 11%, 22% 11%, 22% 5%, 33% 5%,
+      33% 0, 67% 0, 67% 5%, 78% 5%, 78% 11%, 85% 11%, 85% 15%, 89% 15%, 89% 22%, 95% 22%,
+      95% 33%, 100% 33%, 100% 67%, 95% 67%, 95% 78%, 89% 78%, 89% 85%, 85% 85%, 85% 89%,
+      78% 89%, 78% 95%, 67% 95%, 67% 100%, 33% 100%, 33% 95%, 22% 95%, 22% 89%, 15% 89%,
+      15% 85%, 11% 85%, 11% 78%, 5% 78%, 5% 67%, 0 67%
+    );
+    position: relative;
+    isolation: isolate;
+    width: min(44vw, 21dvh, 196px);
     aspect-ratio: 1;
+    cursor: grab;
   }
-  #pad button:first-child {
-    grid-column: 2;
+  #pad::before,
+  #pad::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #454348;
+    clip-path: var(--rim);
   }
-  #pad button:nth-child(2) {
-    grid-area: 2/1;
+  #pad::after {
+    inset: 2px;
+    background: var(--ink) center/84px, radial-gradient(closest-side, #09090a 46%, #19191d 48%);
   }
-  #pad button:nth-child(3) {
-    grid-area: 2/3;
+  #pad:has(.pressed)::before {
+    background: conic-gradient(from calc(var(--heading) - 23deg), var(--red) 46deg, #454348 46deg);
   }
-  #pad button:last-child {
-    grid-area: 3/2;
+  #pad:has([data-dir='1'].pressed) {
+    --heading: 0deg;
+  }
+  #pad:has([data-dir='2'].pressed) {
+    --heading: 90deg;
+  }
+  #pad:has([data-dir='3'].pressed) {
+    --heading: 180deg;
+  }
+  #pad:has([data-dir='4'].pressed) {
+    --heading: 270deg;
+  }
+  #pad button {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max(29%, 44px);
+    aspect-ratio: 1;
+    color: #b8b5b4;
+    transition: none;
+  }
+  #pad [data-dir='1'] {
+    top: 12%;
+  }
+  #pad [data-dir='2'] {
+    left: 88%;
+  }
+  #pad [data-dir='3'] {
+    top: 88%;
+  }
+  #pad [data-dir='4'] {
+    left: 12%;
+  }
+  #pad button:active {
+    transform: none;
+  }
+  #pad button.pressed {
+    color: var(--red);
+    filter: drop-shadow(0 0 6px #ff123a88);
+  }
+  #grip {
+    position: absolute;
+    inset: 32%;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+    clip-path: var(--cap);
+    background: var(--ink) center/72px, linear-gradient(#f5f2ec 91%, #858082 91%);
+    transition: transform 110ms cubic-bezier(0.17, 0.88, 0.23, 1.14);
+  }
+  #grip::after {
+    content: '';
+    width: 32%;
+    aspect-ratio: 1;
+    margin-bottom: 8%;
+    background: #19191c;
+    clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%);
+  }
+  #pad.tracking {
+    cursor: grabbing;
+  }
+  #pad.tracking #grip {
+    transition: none;
   }
   #touch #plant {
-    border-radius: 0;
-    clip-path: polygon(
-      0 22%,
-      10% 22%,
-      10% 10%,
-      22% 10%,
-      22% 0,
-      78% 0,
-      78% 10%,
-      90% 10%,
-      90% 22%,
-      100% 22%,
-      100% 78%,
-      90% 78%,
-      90% 90%,
-      78% 90%,
-      78% 100%,
-      22% 100%,
-      22% 90%,
-      10% 90%,
-      10% 78%,
-      0 78%
-    );
+    clip-path: var(--cap);
     width: min(26vw, 13dvh, 123px);
     aspect-ratio: 1;
     background: var(--red) var(--ink) center/70px;
@@ -527,10 +584,10 @@ h2 {
     width: 24%;
     fill: currentColor;
   }
-  #touch button.pressed {
-    color: var(--red);
-    border-color: var(--red);
-    transform: scale(0.92);
+  #touch #plant:active {
+    transform: translateY(3px) scale(0.96);
+    transition: none;
+    background-color: var(--white);
   }
   .hint {
     display: none;
@@ -614,12 +671,15 @@ h2 {
     z-index: 2;
   }
   #pad {
-    left: 2%;
-    width: min(15vw, 34dvh);
+    left: calc((100% - var(--field)) / 4);
+    translate: -50% 0;
+    width: min(17vw, 35dvh);
   }
   #touch #plant {
-    right: 4%;
-    width: min(10vw, 21dvh);
+    right: calc((100% - var(--field)) / 4);
+    translate: 50% 0;
+    bottom: calc(6% + (min(17vw, 35dvh) - min(12vw, 24dvh)) / 2);
+    width: min(12vw, 24dvh);
   }
   .player {
     transform: translateY(-46%);
@@ -651,7 +711,7 @@ strong svg {
   width: 0.74em;
 }
 #pad svg {
-  width: 36%;
+  width: 31%;
 }
 .keys kbd:first-child svg,
 [data-dir='4'] svg {
@@ -665,8 +725,7 @@ strong svg {
 [data-dir='2'] svg {
   transform: rotate(90deg);
 }
-kbd,
-#pad button {
+kbd {
   background-image: var(--ink);
   background-size: 97px;
   border-color: #49474a;
@@ -754,6 +813,9 @@ kbd,
   }
   .player canvas {
     width: 9dvh;
+  }
+  #touch {
+    margin-top: 2dvh;
   }
   #pad {
     width: 20dvh;
@@ -873,4 +935,11 @@ main:not([data-mode='over']) #record {
     min-height: 32px;
     padding: 0.5em 1.6em;
   }
+}
+.paired #points,
+.paired #record {
+  display: none;
+}
+.paired #level {
+  display: block;
 }

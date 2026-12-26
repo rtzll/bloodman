@@ -1,10 +1,10 @@
 # Bloodman
 
-A one-hit arcade duel written in [Blood](https://blood-lang.org/). Four arenas, four rivals, one HTML file.
+A one-hit arcade duel written in [Blood](https://blood-lang.org/). One CPU opponent changes tactics across four arenas. Play offline in a single HTML file.
 
 [![Red and white lock eyes, face off and land in opposite corners of the arena.](docs/demo.gif)](docs/demo.mp4)
 
-[Watch with sound · 20 seconds](docs/demo.mp4) · [Play offline](#play-offline) · [Field guide](docs/guide.md)
+[Watch with sound · 20 seconds](docs/demo.mp4) · [Play offline](#play-offline) · [Challenge a friend](#challenge-a-friend) · [Field guide](docs/guide.md)
 
 ## Play offline
 
@@ -14,7 +14,7 @@ Download [index.html](index.html) with **Download raw file** and open it in a br
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | Arrows or WASD | Slide across the arrows |
+| Move | Arrows or WASD | Drag the stick or tap an arrow |
 | Plant a drop | Space | Plant |
 | Start or continue | Enter | Play or the highlighted button |
 | Pause | P or Esc | Pause |
@@ -23,6 +23,14 @@ Download [index.html](index.html) with **Download raw file** and open it in a br
 **Try a return.** Break a red crate and look for the double chevron. With Kick, you can walk into a planted drop to send it sliding. If your rival sends one your way, hold **toward** it to volley it back at double speed. The fuse keeps burning.
 
 The [field guide](docs/guide.md) covers pickups, scoring, all four arenas and a first chain reaction you can practice on a fixed board.
+
+## Challenge a friend
+
+With Node 26 installed, run `npm ci` and `npm run dev`, then open [Bloodman](http://127.0.0.1:5193/). Choose **Challenge a friend**. Open the invitation in a second window on this computer so both games stay visible. The friend taps **Play** to claim white. Red starts at the top left, white at the bottom right.
+
+The first duel takes place in Pulse. If both players want a **Rematch**, a fresh board opens in the next arena. After Systole you return to Pulse. Duels leave the solo campaign and best score alone. **Leave** ends a duel for both players.
+
+**Playing with a phone?** On trusted Wi-Fi, run `npm run dev:lan` and open the printed address on your computer. Choose **Challenge a friend** and scan the new QR code with your phone. A link from `127.0.0.1` works only on the computer that created it. See [testing with a phone](docs/guide.md#testing-with-a-phone).
 
 ## Under the hood
 
@@ -56,6 +64,8 @@ just test
 
 `npm test` checks all 65,536 board seeds and 512 duels against a stationary player. `just test` also runs the native Blood tests and compares 32 replays per arena, tick by tick. Browser tests exercise the offline page in Chromium and WebKit at desktop and phone sizes. See the [testing and capture notes](docs/guide.md#testing-and-capture) for replay checks, fuzzing and a six-second gameplay capture.
 
+For multiplayer, run `npm run check:relay` and `npm run test:online`. The [multiplayer checks](docs/guide.md#multiplayer-checks) include a two-browser duel and a forced disconnect.
+
 ## Credits and license
 
 [MIT](LICENSE) © 2026 Christian Rotzoll. Bloodman is an independent game inspired by [Blood](https://blood-lang.org/) and [Kit Langton’s launch film](https://x.com/kitlangton/status/2135472599459320165). The two characters are original.
@@ -63,3 +73,4 @@ just test
 - [Rose](https://github.com/rtzll/rose/blob/main/pixels.blood) provided the glyph masks and coverage routine. [MIT license](assets/Rose-LICENSE.txt)
 - [Blood Chime](https://github.com/rtzll/blood-chime/blob/main/sounds/render.mjs) rendered [eight percussion samples](assets/foley.pcm) from [Anomaly’s Blood website](https://github.com/anomalyco/blood/tree/a750efa75aa87f02aeb7d52b3772e3a576e198c6/site). [MIT license](assets/Blood-sounds-LICENSE.txt)
 - OpenMono is embedded under the [SIL Open Font License](assets/OpenMono-OFL.txt). See the [Blood runtime and musl notices](THIRD_PARTY_NOTICES.txt).
+- The online build includes [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase. [MIT license](relay/QR-LICENSE.txt)

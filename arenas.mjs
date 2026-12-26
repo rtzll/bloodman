@@ -77,6 +77,8 @@ try {
   for (let i = 0; i < count; i++) {
     await p.keyboard.press(String(((i + 1) % count) + 1))
     assert.equal(await p.textContent('#stage-name'), names[i])
+    assert.equal(await p.textContent('#rival b'), 'CPU')
+    assert.equal(await p.getAttribute('#rival', 'aria-label'), 'CPU')
     assert.equal(await p.textContent('#start-label'), i ? 'Continue' : 'Play')
     assert.equal(await p.evaluate(() => s[5]), i)
     await snap(i)
@@ -167,6 +169,7 @@ try {
       return btoa(encodeMatch(rules, saved))
     })
     assert.deepEqual(await state(), ['over', i, bank])
+    assert.equal(await p.textContent('#message h2'), 'CPU wins')
     assert.equal(await p.textContent('#go'), 'Retry ' + names[i])
     await panelFits()
     assert(await p.isVisible('#copy'))
@@ -183,6 +186,8 @@ try {
       return [mode, s[2], s[5], s[1], checkpoint.arena, checkpoint.score]
     })
     assert.deepEqual(result, ['over', 2, i, bank, i, bank])
+    assert.equal(await p.textContent('#rival b'), 'CPU')
+    assert.equal(await p.textContent('#message h2'), 'CPU wins')
     await p.dispatchEvent('#go', 'click')
     assert.deepEqual(await state(), ['intro', i, bank])
     await p.dispatchEvent('#skip', 'click')

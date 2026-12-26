@@ -24,10 +24,12 @@ export function finishRound(round, s) {
 }
 // Use the original build ID when copying a replay from a previous game.
 export const previousRules = new Map([
+  ['e97dc4ac5c2d421e', 0],
   ['f2c716e5869f7293', 1],
   ['1b8500966e18086a', 1],
   ['f949f330d375c34a', 2],
   ['7dcdeff81e69892b', 3],
+  ['0b5f1def95037809', 0],
 ])
 export function encodeMatch(rules, rounds) {
   return JSON.stringify({ version: 1, rules: rounds[0].originalRules ?? rules, rounds })
@@ -63,6 +65,19 @@ export function decodeMatch(text, rules) {
         return null
       previousScore = r.score
       if (!Array.isArray(r.inputs) || r.inputs.length > r.ticks) return null
+      if (
+        'pair' in r &&
+        (m.rounds.length !== 1 ||
+          r.inputs.length ||
+          r.score ||
+          r.startScore ||
+          !Array.isArray(r.pair) ||
+          r.pair.length !== 2 ||
+          !r.pair.every(
+            (track) => typeof track === 'string' && track.length === r.ticks && /^[0-48-9abc]+$/.test(track),
+          ))
+      )
+        return null
       let last = -1
       for (const pair of r.inputs) {
         if (!Array.isArray(pair) || pair.length !== 2) return null

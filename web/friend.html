@@ -1,0 +1,16 @@
+<dialog id="invite" aria-labelledby="invite-title" aria-describedby="invite-detail">
+  <div class="duel-card">
+    <div class="duel-portraits" aria-hidden="true">
+      <canvas width="270" height="260"></canvas><b>VS</b><canvas width="270" height="260"></canvas>
+    </div>
+    <h2 id="invite-title"></h2>
+    <p id="invite-detail" role="status"></p>
+    <canvas id="qr" hidden aria-label="Scan this invitation to play as white"></canvas>
+    <div class="invite-actions">
+      <button id="join" hidden class="action">Play</button>
+      <button id="duplicate" hidden class="action">Copy link</button>
+      <button id="share" hidden class="text-btn">Share</button>
+    </div>
+    <button id="cancel" class="text-btn">Cancel</button>
+  </div>
+</dialog>

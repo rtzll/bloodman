@@ -2,6 +2,16 @@
 // on the same board as the game. Neither the AI nor the fuses run here.
 let introTime = 0,
   introduced = -1
+// The moving version does not need a 2.3 MP backing store on a phone.
+// Keep the exact aspect ratio and logical coordinates. Gameplay and the
+// printed rail retain their full resolution, even when skipping the intro.
+function sizeFaceOff(active) {
+  const scale = active && board.canvas.clientWidth <= 500 ? 0.5 : 1
+  if (board.canvas.width === W * scale) return
+  board.canvas.width = W * scale
+  board.canvas.height = H * scale
+  board.scale(scale, scale)
+}
 const stampLetters = {
   V: [
     '###.....###',
@@ -31,11 +41,13 @@ const stampLetters = {
   ],
 }
 
-function stampVS(impact) {
-  const size = 16 + 10 * (1 - impact)
-  board.save()
-  board.translate(W / 2, H / 2)
-  board.transform(1, 0, -0.17, 1, 0, 0)
+// Print the VS ink and the two type bands once. Their placement and
+// opacity animate, but the thousands of individual glyphs never change.
+function printStamp() {
+  const c = layer(448, 224)
+  const size = 16
+  c.translate(224, 112)
+  c.transform(1, 0, -0.17, 1, 0, 0)
   const path = new Path2D()
   let offset = -11
   for (const rows of Object.values(stampLetters)) {
@@ -45,15 +57,15 @@ function stampVS(impact) {
     })
     offset += rows[0].length + 1
   }
-  board.lineWidth = size * 1.7
-  board.strokeStyle = '#09090a'
-  board.stroke(path)
-  board.fillStyle = white
-  board.fill(path)
-  board.clip(path)
+  c.lineWidth = size * 1.7
+  c.strokeStyle = '#09090a'
+  c.stroke(path)
+  c.fillStyle = white
+  c.fill(path)
+  c.clip(path)
   for (let i = 0; i < 600; i++)
     char(
-      board,
+      c,
       ((i % 40) - 20) * 10,
       (floor(i / 40) - 7) * 12,
       i % 3 ? 15 : 10,
@@ -61,8 +73,21 @@ function stampVS(impact) {
       true,
       1.3,
     )
-  board.restore()
+  return c.canvas
 }
+function printBand(id) {
+  const c = layer(428, 966)
+  for (let j = 0; j < 80; j++) {
+    const y = 8 + j * 12
+    const n = 7 + noise(37 * j + 15) * 31
+    for (let i = 0; i < n; i++)
+      char(c, 8 + i * 11, y, noise(i * j + 57) > 0.66 ? 10 : 2, (1 - i / n) * 0.52, !!id, 1.22)
+  }
+  return c.canvas
+}
+const stamp = printStamp()
+const bands = [printBand(0), printBand(1)]
+
 function contender(id, age, release, drift) {
   if (age < 0) return
   const side = id ? -1 : 1,
@@ -87,12 +112,7 @@ function contender(id, age, release, drift) {
     board.fillRect(px, y - 0.058 * px, 100 + noise(j + 3) * 565, j % 9 ? 3 : 8)
   }
   board.globalAlpha = arrive * (1 - release)
-  for (let j = 0; j < 80; j++) {
-    const y = 146 + j * 12
-    const n = 7 + noise(37 * j + 15) * 31
-    for (let i = 0; i < n; i++)
-      char(board, 80 + i * 11, y, noise(i * j + 57) > 0.66 ? 10 : 2, (1 - i / n) * 0.52, !!id, 1.22)
-  }
+  board.drawImage(bands[id], 72, 138)
   halo(board, x, 594, 512, 0.94, black)
   board.save()
   board.globalAlpha *= clip(1 - release * 4)
@@ -101,7 +121,7 @@ function contender(id, age, release, drift) {
   board.font = 'bold 72px OpenMono, monospace'
   board.textAlign = 'center'
   board.fillStyle = color
-  board.fillText(id ? rivals[s[5]].toUpperCase() : 'YOU', 0, 0)
+  board.fillText(playerLabel(id).toUpperCase(), 0, 0)
   board.restore()
   board.restore()
 }
@@ -169,7 +189,10 @@ function faceOff() {
       const a = noise(i + 2) * TAU
       char(board, W / 2 + r * cos(a), H / 2 + r * sin(a), i % 2 ? 6 : 9, 1 - u, i % 3 === 0, 2.4 - u)
     }
-    stampVS(hit)
+    const scale = 1 + 0.625 * (1 - hit)
+    const width = stamp.width * scale
+    const height = stamp.height * scale
+    board.drawImage(stamp, (W - width) / 2, (H - height) / 2, width, height)
     glint(board, 1068, 526, 2.5 * sin(PI * clip(age / 0.38)) ** 4, true)
   }
   board.restore()
@@ -187,5 +210,8 @@ function advanceIntro(dt) {
     play(BEAT, 0, 0.83, 0.92)
   }
   if (before < 1.18 && introTime >= 1.18) play(LIFT, 0, 0.86, 0.8)
-  if (introTime >= 1.5 || reduce.matches) change('running')
+  if (introTime >= 1.5 || reduce.matches) {
+    if (friend) friend.ready()
+    else change('running')
+  }
 }

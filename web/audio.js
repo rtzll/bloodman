@@ -19,15 +19,15 @@ const TOOTH = 9,
   BRUSH = 16
 const stains = new Uint8Array(165),
   walks = new Int32Array(2)
-let audio, master, bank, send, wash, room
+let audio, master, send, wash, room
 // Offline captures advance this same clock before rendering the buffer.
 let mixOffset = 0
 const mixTime = () => audio.currentTime + mixOffset
 const calls = [
-  [0.75, 1], // Rookie answers the player's rising fifth
-  [1.1892, 0.8909, 1.4983], // Trickster skips across the lane
-  [0.75, 0.7071, 0.5946], // Hunter closes in by semitones
-  [0.5, 0.5, 0.25], // Executioner drops an octave
+  [0.75, 1], // Pulse answers the player's rising fifth
+  [1.1892, 0.8909, 1.4983], // Vein skips across the lane
+  [0.75, 0.7071, 0.5946], // Clot closes in by semitones
+  [0.5, 0.5, 0.25], // Systole drops an octave
 ]
 let heartbeatAt = -100,
   lastWash = -1
@@ -98,30 +98,52 @@ function setup(context) {
     p.pan.value = pan
     room.tone.connect(delay).connect(level).connect(p).connect(limit)
   }
-  const taps = new Int16Array(Uint8Array.from(atob(foley), (c) => c.charCodeAt(0)).buffer)
-  bank = [9600, 4800, 36000, 36000, 27000, 9000, 28800, 14400, 28800, ...Array(8).fill(4800)].map((n, i) => {
-    const clip = audio.createBuffer(1, n, 48000)
-    if (i < 9) {
-      w.duel_voice(buf, n, i)
-      clip.copyToChannel(new Float32Array(w.memory.buffer, buf, n), 0)
-    } else {
-      let wave = clip.getChannelData(0)
-      for (let j = 0; j < n; j++) wave[j] = taps[(i - 9) * 4800 + j] / 32768
-    }
-    return clip
-  })
 }
+
+// Build one clip at a time while the menu is idle. No audio context or
+// playback until a gesture. An early tap can request any clip immediately.
+const voiceLengths = [9600, 4800, 36000, 36000, 27000, 9000, 28800, 14400, 28800]
+const bank = new Array(voiceLengths.length + 8)
+function voiceBuffer(i) {
+  if (bank[i]) return bank[i]
+  const n = voiceLengths[i] ?? 4800
+  const clip = new AudioBuffer({ length: n, sampleRate: 48000 })
+  if (i < voiceLengths.length) {
+    w.duel_voice(buf, n, i)
+    clip.copyToChannel(new Float32Array(w.memory.buffer, buf, n), 0)
+  } else {
+    // Each 4,800-sample PCM16 tap ends on a base64 group boundary.
+    const stride = (n * 2 * 4) / 3
+    const start = (i - voiceLengths.length) * stride
+    const bytes = atob(foley.slice(start, start + stride))
+    const tap = new Int16Array(Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer)
+    const wave = clip.getChannelData(0)
+    for (let j = 0; j < n; j++) wave[j] = tap[j] / 32768
+  }
+  bank[i] = clip
+  return clip
+}
+function warmAudio(i = 0) {
+  if (i >= bank.length || !soundOn || !window.AudioContext) return
+  const next = () => {
+    voiceBuffer(i)
+    warmAudio(i + 1)
+  }
+  if (window.requestIdleCallback) window.requestIdleCallback(next)
+  else setTimeout(next, 12)
+}
+
 function unlock() {
   if (!soundOn) return
   if (!audio && window.AudioContext) setup(new AudioContext({ latencyHint: 'interactive' }))
   if (audio?.state === 'suspended') audio.resume().catch(() => {})
 }
 function play(kind, pan = 0, rate = 1, vol = 1, delay = 0) {
-  if (!audio || !soundOn || !bank) return
+  if (!audio || !soundOn) return
   const source = audio.createBufferSource(),
     gain = audio.createGain(),
     p = audio.createStereoPanner()
-  source.buffer = bank[kind]
+  source.buffer = voiceBuffer(kind)
   source.playbackRate.value = rate
   gain.gain.value = vol
   p.pan.value = max(-0.9, min(0.9, pan))
@@ -153,7 +175,7 @@ function heartbeat() {
   // Between warnings a nearby fuse can bring the next pulse forward.
   const fixed = s[PULSE] || s[SQUEEZE] || s[5] === 3
   const alarm = s[PULSE] || s[SQUEEZE] > 0
-  const danger = poses[0].danger
+  const danger = poses[friend?.seat ?? 0].danger
   const age = s[0] - heartbeatAt
   if (fixed) {
     if ((s[PULSE] ? s[PULSE] - 1 : s[0]) % 60 !== 0) return
@@ -223,12 +245,11 @@ for (const button of document.querySelectorAll('nav button,#start,#panel button'
     play(TOOTH, pan, vary(0.16), 0.31)
   })
 }
-function footsteps(a, old) {
+function footstep(a, previousHeading) {
   const id = +(a === CPU)
-  if (old[a] === s[a]) return
   const p = s[a],
     pan = (X(p) / W - 0.5) * 1.3,
-    turn = s[a + 5] !== old[a + 5]
+    turn = s[a + 5] !== previousHeading
   const foot = walks[id]++ % 6
   const level = (id ? 0.29 : 0.6) * (turn ? 1.19 : foot % 2 ? 0.76 : 1) * vary(0.11)
   const rate = (id ? 1.23 : 0.86) * (foot % 2 ? 0.94 : 1.04) * vary(0.07)
@@ -237,13 +258,17 @@ function footsteps(a, old) {
   else play(BEAT, pan, rate * 2, level * 0.18, 0.023)
 }
 const tickTimes = [90, 60, 35, 18, 8]
-function fuse(p, pan) {
+const fusePitch = (p) => (s[OWNER + p] === YOU ? 1 : 0.76) * vary(0.044)
+function plantClick(p, pitch = fusePitch(p)) {
+  play(STOP, (X(p) / W - 0.5) * 1.6, 0.83 * pitch, 0.9)
+}
+function fuse(p, pan, clicked) {
   const mine = s[OWNER + p] === YOU
-  const pitch = (mine ? 1 : 0.76) * vary(0.044)
+  const pitch = fusePitch(p)
   if (s[FUSE + p] === 133) {
     const second = mine && cells.some((q) => q !== p && s[FUSE + q] && s[OWNER + q] === YOU)
     const chord = s[REACH + p] === 4 ? 1.5 : second ? 1.189 : 1
-    play(STOP, pan, 0.83 * pitch, 0.9)
+    if (!clicked) plantClick(p, pitch)
     play(PLANT, pan, pitch * chord, 0.76, 0.006)
     play(WET, pan + 0.12, 1.44 * pitch, 0.33, 0.079)
     if (s[REACH + p] === 4) play(GLASS, pan, 0.75, 0.45, 0.04)
@@ -314,7 +339,7 @@ function outcome(result) {
     play(SPRAY, 0, 0.77, 0.53, 0.19)
   }
   const delay = reduce.matches ? 0.2 : 0.75
-  if (result === 1 && s[5] === 3) {
+  if (!s[39] && result === 1 && s[5] === 3) {
     // Resolve the four rival calls in order, then bring back the opening
     // fifth in both channels. A restart cuts the coda immediately.
     for (const [i, call] of calls.entries()) {

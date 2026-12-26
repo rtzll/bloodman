@@ -3,8 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test.mjs",
-    "test:browser": "node browser.mjs && node arenas.mjs"
+    "test": "node test.mjs && node steering-test.mjs",
+    "test:browser": "node browser.mjs && node arenas.mjs",
+    "check:relay": "tsc && vitest run",
+    "build:online": "node pack.mjs && node relay/site.mjs",
+    "dev": "npm run build:online && node relay/dev.mjs",
+    "dev:lan": "npm run dev -- --lan",
+    "check:package": "npm run build:online && node relay/build.mjs && cf deploy --prebuilt --dry-run",
+    "test:online": "npm run build:online && node relay/browser.mjs"
   },
-  "devDependencies": { "playwright": "1.66.1" }
+  "devDependencies": {
+    "@cloudflare/build-output-utils": "1.0.5",
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "cf": "1.2.0",
+    "jsqr": "1.4.0",
+    "miniflare": "5.20261217.1",
+    "playwright": "1.66.1",
+    "qrcode-generator": "2.0.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
 }

@@ -54,7 +54,7 @@
   <div class="identity"><b>you</b><div class="lives"></div></div>
  </aside>
  <div id="arena">
-  <canvas id="board" width="1824" height="1240" aria-label="Bloodman. You are the red drop at the top left. The white rival starts at the bottom right."></canvas>
+  <canvas id="board" width="1824" height="1240" aria-label="Bloodman. You are the red drop at the top left. The white CPU starts at the bottom right."></canvas>
   <canvas id="rail" width="1824" height="1240" aria-hidden="true"></canvas>
   <div id="panel" hidden>
    <div id="message" aria-live="polite"></div>
@@ -68,7 +68,7 @@
  </div>
  <aside id="rival" class="player">
   <canvas width="540" height="520" aria-hidden="true"></canvas>
-  <div class="identity"><b>cpu</b><div class="lives"></div></div>
+  <div class="identity"><b>CPU</b><div class="lives"></div></div>
  </aside>
 </section>
 <footer>
@@ -79,8 +79,9 @@
  <div class="hint"><kbd>space</kbd> plant drop</div>
 </footer>
 <div id="touch">
- <div id="pad" aria-label="Move">
+ <div id="pad" role="group" aria-label="Move. Drag the stick or tap an arrow.">
   <button data-dir="1" aria-label="Up">↑</button><button data-dir="4" aria-label="Left">←</button><button data-dir="2" aria-label="Right">→</button><button data-dir="3" aria-label="Down">↓</button>
+  <span id="grip" aria-hidden="true"></span>
  </div>
  <button id="plant" aria-label="Plant drop">plant</button>
 </div>

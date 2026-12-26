@@ -16,7 +16,7 @@ test "Vein carries both ways at the same speed and respects obstacles" {
     s[FUSE+114] = 100
     s[TILE+113] = 2
     for _ in 0..36 {
-        slide(mut s,0)
+        slide(mut s,0,0)
         current(mut s)
         burn(mut s)
     }

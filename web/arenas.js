@@ -1,4 +1,3 @@
-const rivals = ['Rookie', 'Trickster', 'Hunter', 'Executioner']
 const arenas = [
   ['Pulse', 'Classic lanes. The edges close in.'],
   ['Vein', 'Currents carry planted drops.'],

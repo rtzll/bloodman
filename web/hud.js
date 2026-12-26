@@ -177,14 +177,15 @@ function display(e, value) {
 }
 let charges = ''
 function supply() {
+  const a = controlled()
   let active = 0
-  for (const p of cells) if (s[FUSE + p] && s[OWNER + p] === YOU) active++
-  const count = s[YOU + 9] - active
+  for (const p of cells) if (s[FUSE + p] && s[OWNER + p] === a) active++
+  const count = s[a + 9] - active
   const seconds = s[PULSE]
     ? Math.ceil((INTERVAL - (s[PULSE] % INTERVAL)) / 60)
     : Math.ceil(abs(s[SQUEEZE]) / 60)
   const warning = (s[SQUEEZE] < 0 ? 'Reopens' : 'Move in') + ' · ' + seconds
-  const next = [count, active, s[14], s[12], warning].join('-')
+  const next = [count, active, s[a + 6], s[a + 4], warning].join('-')
   if (next === charges) return
   charges = next
   $('status').innerHTML =
@@ -192,14 +193,14 @@ function supply() {
     pixels(icons.drop).repeat(count) +
     pixels(icons.drop, 'empty').repeat(active) +
     '</div>' +
-    (s[14] ? '<span>2× range</span>' : '') +
-    (seconds ? '<span class="pulse">' + warning + '</span>' : s[12] ? '<span>Kick</span>' : '')
+    (s[a + 6] ? '<span>2× range</span>' : '') +
+    (seconds ? '<span class="pulse">' + warning + '</span>' : s[a + 4] ? '<span>Kick</span>' : '')
   $('status').setAttribute(
     'aria-label',
     count +
       ' drops available' +
-      (s[14] ? ', double range' : '') +
-      (s[12] ? ', kick' : '') +
+      (s[a + 6] ? ', double range' : '') +
+      (s[a + 4] ? ', kick' : '') +
       (seconds ? ', ' + warning : ''),
   )
 }

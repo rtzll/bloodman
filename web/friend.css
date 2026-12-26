@@ -1,0 +1,159 @@
+#challenge {
+  white-space: nowrap;
+  padding-block: 12px;
+}
+#leave {
+  font-size: 12px;
+  margin-right: 8px;
+}
+#invite {
+  padding: 0;
+  width: min(94vw, 460px);
+  max-width: 100vw;
+  max-height: 96dvh;
+  border: none;
+  background: var(--bg);
+  color: var(--white);
+  text-align: center;
+  font: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#invite::backdrop {
+  background: #070709e8;
+}
+.duel-card {
+  position: relative;
+  padding: clamp(14px, 3.2dvh, 30px) 16px 14px;
+  border: 1px solid #393538;
+  background: radial-gradient(ellipse at 32% 6%, #fa234414, transparent 38%),
+    radial-gradient(ellipse at 68% 6%, #fff8f011, transparent 38%);
+}
+.duel-card::before,
+.duel-card::after {
+  content: '+';
+  position: absolute;
+  color: var(--white);
+  font-size: 24px;
+  top: 6px;
+  filter: url(#rough);
+}
+.duel-card::before {
+  left: 10px;
+}
+.duel-card::after {
+  right: 10px;
+}
+.duel-portraits,
+.invite-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+.duel-portraits {
+  gap: 0;
+  margin-bottom: 12px;
+}
+.duel-portraits canvas {
+  width: min(100px, 24vw, 13dvh);
+  height: auto;
+}
+.duel-portraits b {
+  color: var(--white);
+  font-weight: bold;
+  font-size: 22px;
+  transform: skew(-10deg);
+  filter: url(#rough);
+}
+#invite-title {
+  font-size: clamp(18px, 5vw, 25px);
+  margin: 0;
+}
+#invite-detail {
+  font-size: 14px;
+  color: #cbc6c5;
+  line-height: 1.5;
+  margin: 6px auto 16px;
+  max-width: 34ch;
+}
+#qr {
+  margin: 0 auto 20px;
+  width: min(62vw, 38dvh, 238px);
+  height: auto;
+  image-rendering: pixelated;
+}
+#invite button {
+  min-height: 40px;
+}
+#cancel {
+  color: #c6bfc1;
+  margin: 8px auto 0;
+  border: 0;
+}
+#cancel:hover {
+  color: var(--red);
+}
+#invite .action {
+  font-size: 15px;
+}
+.paired #go:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.paired #level {
+  display: block;
+}
+.paired #stage-number {
+  color: var(--white);
+}
+.paired[data-seat='0'] #stage-number {
+  color: var(--red);
+}
+.paired[data-seat='1'] .reserve {
+  color: var(--white);
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #invite:has(#qr:not([hidden])) {
+    width: min(96vw, 654px);
+  }
+  .duel-card:has(#qr:not([hidden])) {
+    padding-right: calc(min(52dvh, 32vw) + 49px);
+  }
+  #qr {
+    position: absolute;
+    width: min(52dvh, 32vw);
+    right: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  #invite-detail {
+    margin-bottom: 10px;
+  }
+  .duel-portraits {
+    margin-bottom: 4px;
+  }
+  #cancel {
+    margin: 0 auto;
+  }
+}
+@media (max-width: 370px), (max-height: 560px) {
+  #launch {
+    gap: 12px;
+  }
+  #launch #start {
+    min-width: 6em;
+    padding-inline: 1em;
+  }
+  #challenge {
+    font-size: 11px;
+  }
+  #leave {
+    min-width: 24px;
+    font-size: 10px;
+    margin: 0;
+  }
+  .paired #stage-number {
+    letter-spacing: 0;
+  }
+}

@@ -93,6 +93,22 @@ for (const [browser, width, height, touch] of [
           smears.getImageData(80, 80, 480, 120).data.some((x) => x > 0),
       ),
     )
+    // Preparing sounds early or on first use must produce identical PCM.
+    assert.equal(
+      await p.evaluate(() => {
+        const original = new Int16Array(Uint8Array.from(atob(foley), (c) => c.charCodeAt(0)).buffer)
+        for (let i = 0; i < bank.length; i++) {
+          const samples = voiceBuffer(i).getChannelData(0)
+          if (i < 9) {
+            w.duel_voice(buf, samples.length, i)
+            const expected = new Float32Array(w.memory.buffer, buf, samples.length)
+            if (!samples.every((v, j) => v === expected[j])) return false
+          } else if (!samples.every((v, j) => v === original[(i - 9) * 4800 + j] / 32768)) return false
+        }
+        return true
+      }),
+      true,
+    )
     await p.evaluate(() => {
       window.taps = []
       const emit = play
@@ -163,6 +179,53 @@ for (const [browser, width, height, touch] of [
       }),
       [33, 3],
     )
+    // A three-tick key rollover has the same safe corner behavior as
+    // overlapping keys. A longer release, a stop or a reversal must win.
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const run = (gap, next, ticks) => {
+          reset()
+          change('running')
+          press('ArrowRight', 2)
+          advance()
+          releaseDirection('ArrowRight')
+          for (let i = 0; i < gap; i++) advance()
+          if (next) press('turn', next)
+          while (s[0] < ticks) advance()
+          return s[YOU]
+        }
+        const positions = [run(3, 3, 19), run(4, 3, 19), run(0, 0, 19), run(2, 4, 10)]
+        reset()
+        return positions
+      }),
+      [33, 17, 17, 16],
+    )
+    // A kick changes the imminent lane. Drawing it must never commit a
+    // future step, and an incoming correction can replace it on the same tick.
+    assert.deepEqual(
+      await p.evaluate(() => {
+        w.duel_pair(ptr, s.length, 1, 0)
+        for (let p = 16; p <= 24; p++) s[TILE + p] = 0
+        s[YOU + 4] = 1
+        s[FUSE + 17] = 12
+        s[OWNER + 17] = CPU
+        s[REACH + 17] = 2
+        s[LINK + 17] = 1
+        const start = s.slice()
+        w.duel_step_pair(ptr, s.length, 2, 0)
+        scenery()
+        const kicked = s.slice()
+        draw(0)
+        const check = [incoming[16], incoming[22], s.every((word, i) => word === kicked[i])]
+        s.set(start)
+        w.duel_step_pair(ptr, s.length, 0, 0)
+        draw(0)
+        return [...check, incoming[16], incoming[22]]
+      }),
+      [0, 10, true, 10, 0],
+    )
+    await image('warning')
+    await p.evaluate(() => reset())
     const result = await p.evaluate(() => {
       change('running')
       const run = (d, n, drop = false) => {
@@ -256,9 +319,88 @@ for (const [browser, width, height, touch] of [
       }),
       [true, true, 3, 3],
     )
+    // Replay the peak of the face-off with the frame clock stopped. The
+    // lettering must stay cached and the arena must return to native size.
+    const intro = await p.evaluate(() => {
+      reset()
+      introduced = -1
+      start()
+      const width = board.canvas.width
+      const blit = board.drawImage
+      let images = 0
+      board.drawImage = function (...args) {
+        images++
+        blit.apply(this, args)
+      }
+      advanceIntro(0.91)
+      draw(0.91)
+      delete board.drawImage
+      return [width, images, s[0]]
+    })
+    assert.equal(intro[0], touch ? 912 : 1824)
+    assert(intro[1] > 0 && intro[1] < 200, 'VS drawing budget')
+    assert.equal(intro[2], 0)
+    await image('versus')
+    assert.deepEqual(
+      await p.evaluate(() => {
+        advanceIntro(0.6)
+        return [mode, board.canvas.width, board.getTransform().a]
+      }),
+      ['running', 1824, 1],
+    )
+    if (touch) await checkStick(p, image, browser === chromium)
     assert.deepEqual(errors, [])
     console.log(browser.name(), width, height, 'passed')
   } finally {
     await b.close()
   }
+}
+
+async function checkStick(p, image, testMultiTouch) {
+  await p.evaluate(() => {
+    reset()
+    change('running')
+    draw(0)
+  })
+  const pad = await p.locator('#pad').boundingBox()
+  const x = Math.round(pad.x + pad.width / 2)
+  const y = Math.round(pad.y + pad.height / 2)
+  const move = async (dx, dy, expected) => {
+    await p.mouse.move(x + dx, y + dy)
+    assert.equal(await p.evaluate(() => readControls()[0]), expected, 'steer ' + dx + ', ' + dy)
+  }
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await move(3, -3, 0) // rest
+  await move(24, 0, 2)
+  await move(24, 26, 2) // a wobble at 45 degrees should keep the prior axis
+  await move(18, 30, 3)
+  await move(25, 24, 3)
+  await move(0, 0, 0)
+  await move(pad.width, 0, 2) // keep control past the rim
+  await image('stick')
+  await p.mouse.up()
+  assert.equal(await p.evaluate(() => stick === null && held.size === 0), true)
+  if (!testMultiTouch) return
+
+  await p.evaluate(() => clear())
+  // Two touch points through Chromium's input pipeline. A second
+  // finger can plant while the first one moves, then cancellation stops it.
+  const input = await p.context().newCDPSession(p)
+  const touch = (type, ...touchPoints) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const button = await p.locator('#plant').boundingBox()
+  const thumb = { id: 1, x: x + 24, y }
+  await touch('touchStart', { id: 1, x, y })
+  await touch('touchMove', thumb)
+  await touch('touchStart', thumb, { id: 2, x: button.x + button.width / 2, y: button.y + button.height / 2 })
+  assert.deepEqual(
+    await p.evaluate(() => {
+      advance()
+      return [s[YOU], s[FUSE + 16], s[OWNER + 16], readControls()[0]]
+    }),
+    [17, 133, 8, 2],
+  )
+  await touch('touchCancel')
+  assert.equal(await p.evaluate(() => stick === null && readControls()[0] === 0), true)
+  await input.detach()
 }

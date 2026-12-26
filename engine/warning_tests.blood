@@ -1,0 +1,51 @@
+namespace bloodman
+
+test "warning follows the kicked drop to its landing lane without moving the real board" {
+    let s = fixture()
+    start_pair(mut s,1,0)
+    for p: u64 in 16..25 { s[TILE+p] = 0 }
+    s[YOU+4] = 1
+    s[FUSE+17] = 12
+    s[OWNER+17] = 20
+    s[REACH+17] = 2
+    s[LINK+17] = 1
+    let hit = [0i32; 165]
+    blast_warning(s,mut hit)
+    assert hit[16]==11 && hit[22]==0
+    advance_pair(mut s,2,0)
+    let before = fixture()
+    for i: u64 in 0..2420 { before[i] = s[i] }
+    blast_warning(s,mut hit)
+    for i: u64 in 0..2420 { assert before[i]==s[i] }
+    assert hit[16]==0 && hit[22]==10
+    for _ in 0..10 { advance_pair(mut s,0,0) }
+    for p: u64 in 0..SIZE { assert (s[FIRE+p]==FLAME)==(hit[p]==10) }
+}
+
+test "warning counts chain delay, stops at cover and clears expired marks" {
+    let s = fixture()
+    start_pair(mut s,1,0)
+    s[YOU] = 47
+    s[YOU+1] = 47
+    for p in [16u64,18] {
+        s[OWNER+p] = 8
+        s[FUSE+p] = WICK
+        s[REACH+p] = 2
+        s[LINK+p] = 1
+    }
+    s[TILE+19] = 2
+    let hit = [0i32; 165]
+    s[FUSE+16] = 20
+    blast_warning(s,mut hit)
+    assert hit[17]==0
+    s[FUSE+16] = 19
+    blast_warning(s,mut hit)
+    assert hit[17]==18 && hit[19]==0
+    s[FUSE+16] = 4
+    blast_warning(s,mut hit)
+    assert hit[17]==3 && hit[18]==3 && hit[19]==9 && hit[20]==0 && hit[32]==0
+    for _ in 0..9 { advance_pair(mut s,0,0) }
+    assert s[FIRE+19]==FLAME && s[FIRE+20]==0
+    blast_warning(s,mut hit)
+    for p: u64 in 0..SIZE { assert hit[p]==0 }
+}

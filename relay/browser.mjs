@@ -1,0 +1,305 @@
+import { chromium, webkit } from 'playwright'
+import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+
+import { localRelay } from './dev.mjs'
+
+const relay = localRelay(0)
+const url = (await relay.ready).href
+const desk = await chromium.launch()
+const phone = await webkit.launch()
+const errors = []
+const timeout = { timeout: 14000 }
+await mkdir('target', { recursive: true })
+const red = await desk.newPage({ viewport: { width: 1280, height: 800 } })
+const white = await phone.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+const both = [red, white]
+const photo = (page, slug) => page.screenshot({ path: 'target/pair-' + slug + '.png' })
+async function wait(page, state) {
+  await page.waitForFunction((modeToWaitFor) => mode === modeToWaitFor, state, timeout)
+}
+try {
+  for (const p of both) {
+    p.setDefaultTimeout(10000)
+    p.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.error(e.message)
+    })
+    p.on('console', (m) => {
+      if (m.type() === 'error') console.error(m.text().slice(0, 125))
+    })
+    p.on('response', (r) => {
+      if (r.status() >= 400) console.error(r.status(), new URL(r.url()).pathname.slice(0, 15))
+    })
+    // Never touch the user's clipboard. Simulate an interrupted mobile socket once.
+    await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.copied = text
+          },
+        },
+      })
+      window.WebSocket = class extends WebSocket {
+        constructor(...args) {
+          super(...args)
+          window.peerSocket = this
+        }
+      }
+    })
+  }
+  await white.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      value: async ({ url }) => {
+        window.sharedUrl = url
+      },
+    })
+  })
+  await white.setViewportSize({ width: 320, height: 568 })
+  await white.goto(url)
+  await white.tap('#challenge')
+  await white.waitForSelector('#duplicate')
+  assert.equal(await white.isVisible('#qr'), false)
+  assert.equal(await white.isVisible('#share'), false)
+  assert.match(await white.textContent('#invite-detail'), /on this device/)
+  // Exercise the LAN layout and mocked share sheet without exposing the
+  // automated test relay on the developer's network.
+  await white.evaluate(() => showInviteOptions('192.168.1.23'))
+  await white.waitForSelector('#qr')
+  await white.tap('#share')
+  await white.tap('#duplicate')
+  assert.equal(await white.evaluate(() => window.sharedUrl === window.copied && !!window.copied), true)
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+  ]) {
+    await white.setViewportSize({ width, height })
+    await photo(white, 'host-' + width)
+    const fits = await white.evaluate(() => {
+      const dialog = document.querySelector('dialog')
+      const q = document.querySelector('#qr').getBoundingClientRect()
+      const btn = document.querySelector('#duplicate').getBoundingClientRect()
+      return (
+        dialog.scrollHeight <= dialog.clientHeight + 1 &&
+        q.width >= 165 &&
+        (q.bottom <= btn.top || q.left >= btn.right) &&
+        q.right <= innerWidth
+      )
+    })
+    assert(fits, 'invitation must be scannable without overlapping controls at ' + width)
+  }
+  await white.tap('#cancel')
+  await white.setViewportSize({ width: 390, height: 844 })
+  await red.goto(url)
+  await red.waitForSelector('#challenge')
+  await photo(red, 'ready')
+  await red.click('#challenge')
+  await red.waitForSelector('#duplicate')
+  assert.equal(await red.isVisible('#qr'), false)
+  await photo(red, 'invite')
+  await red.click('#duplicate')
+  const invitation = await red.evaluate(() => window.copied)
+  assert.match(invitation, /#duel=[0-9a-f]{32}\.[0-9a-f]{32}$/)
+  await red.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') })
+  const decoded = await red.evaluate(() => {
+    const canvas = document.getElementById('qr')
+    const { width, height } = canvas
+    const data = canvas.getContext('2d').getImageData(0, 0, width, height)
+    return window.jsQR(data.data, width, height)?.data
+  })
+  assert.equal(decoded, invitation)
+  console.log('Copy and decoded QR match')
+  await white.goto(invitation)
+  await white.waitForSelector('#join')
+  await photo(white, 'join')
+  assert.equal(await white.evaluate(() => !!window.peerSocket), false)
+  // Suspend just the phone's animation past the old four-second stall
+  // timeout. The other player must stay on tick zero with the socket open.
+  await white.evaluate(() => {
+    const next = window.requestAnimationFrame
+    window.requestAnimationFrame = (cb) => {
+      if (cb === loop && mode === 'intro' && introTime > 0) {
+        window.requestAnimationFrame = next
+        window.resumeIntro = () => next(cb)
+        return 0
+      }
+      return next(cb)
+    }
+  })
+  await white.tap('#join')
+  await wait(red, 'staged')
+  await red.waitForTimeout(4500)
+  assert.deepEqual(await red.evaluate(() => [mode, s[0], window.peerSocket.readyState]), ['staged', 0, 1])
+  assert.equal(await red.getByText('Waiting for white…').isVisible(), true)
+  assert.equal(await white.evaluate(() => mode), 'intro')
+  // Hold the stick toward the outside wall through the start signal.
+  // White must get that input on the first tick and stay on the spawn tile.
+  const pad = await white.locator('#pad').boundingBox()
+  await white.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2)
+  await white.mouse.down()
+  await white.mouse.move(pad.x + pad.width * 0.8, pad.y + pad.height / 2)
+  await red.keyboard.down('ArrowUp')
+  await white.evaluate(() => window.resumeIntro())
+  await Promise.all(both.map((p) => wait(p, 'running')))
+  await white.waitForFunction(() => s[0] > 0 && s[25] === 2, null, timeout)
+  assert.equal(await white.evaluate(() => s[20]), 148)
+  await red.waitForFunction(() => s[0] > 0 && s[13] === 1, null, timeout)
+  await red.keyboard.up('ArrowUp')
+  await white.mouse.up()
+  console.log('Both players waited for the slower intro before tick one')
+  assert.equal(await white.evaluate(() => location.hash), '')
+  assert.equal(await white.textContent('#stage-number'), 'You · White')
+  assert.equal(await red.textContent('#rival b'), 'Friend')
+  assert.equal(await white.textContent('#rival b'), 'You')
+  await photo(white, 'live')
+
+  // Simulate head-of-line blocking without closing either socket. Keep
+  // packet order, including the relay's hold, until the route clears.
+  await red.evaluate(() => {
+    const ws = window.peerSocket
+    const deliver = ws.onmessage
+    const delayed = []
+    ws.onmessage = (e) => delayed.push(e)
+    window.restoreDelivery = () => {
+      ws.onmessage = deliver
+      for (const e of delayed) deliver(e)
+    }
+  })
+  await white.waitForFunction(() => mode === 'staged' && s[0] > 0, null, timeout)
+  assert.equal(await white.getByText('Syncing…').isVisible(), true)
+  const frozen = await white.evaluate(() => s[0])
+  await white.waitForTimeout(200)
+  assert.equal(await white.evaluate(() => s[0]), frozen)
+  await red.evaluate(() => window.restoreDelivery())
+  await Promise.all(
+    both.map((p) => p.waitForFunction((tick) => mode === 'running' && s[0] > tick + 12, frozen)),
+  )
+  console.log('Both clocks recovered from a blocked route without opening a new socket')
+
+  // Reproduce a fast tab switch while the browser is still waiting for
+  // the old close handshake. Withhold the event to make this deterministic.
+  await red.evaluate(() => {
+    window.oldSocket = window.peerSocket
+    window.lateClose = window.oldSocket.onclose
+    window.oldSocket.onclose = null
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await wait(white, 'link')
+  await red.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await red.waitForFunction(() => window.peerSocket !== window.oldSocket && mode === 'running', null, {
+    timeout: 5000,
+  })
+  await wait(white, 'running')
+  await red.evaluate(() => window.lateClose({ code: 1006 }))
+  assert.equal(await red.evaluate(() => mode), 'running')
+  console.log('Resumed both players before the stale socket finished closing')
+  await red.keyboard.down('ArrowRight')
+  await white.locator('#plant').tap()
+  await red.waitForFunction(() => s[8] === 17 || s[8] === 18, null, timeout)
+  await red.keyboard.up('ArrowRight')
+  // Reconnect rolls both players back to their last shared tick. Let the
+  // plant age past the 12 predicted ticks so neither client can lose it.
+  await Promise.all(
+    both.map((p) => p.waitForFunction(() => s[210 + 148] > 0 && s[210 + 148] < 133 - 12, null, timeout)),
+  )
+  await white.evaluate(() => window.peerSocket.close())
+  await white.waitForFunction(() => window.peerSocket.readyState === 1 && mode === 'running', null, timeout)
+  console.log('Two devices moved, planted and reconnected')
+  await Promise.all(both.map((p) => wait(p, 'over')))
+  await photo(white, 'over')
+  const snapshots = await Promise.all(
+    both.map((p) => p.evaluate(() => [s[0], s[2], localStorage.bloodmanReplay, localStorage.bloodmanArena])),
+  )
+  assert.deepEqual(...snapshots)
+  assert.equal(snapshots[0][1], 1)
+  assert.equal(snapshots[0][3], undefined)
+  await red.click('#copy')
+  const replay = await red.evaluate(() => window.copied)
+  assert(replay.includes('#watch=') && !replay.includes('duel='))
+  await red.click('#go')
+  await white.waitForFunction(
+    () => document.getElementById('go').textContent === 'Accept rematch',
+    null,
+    timeout,
+  )
+  // Withhold both input streams until each player reaches the prediction
+  // limit. Each walks one tile on tick one and red also plants a drop.
+  for (const p of both) {
+    await p.evaluate(() => {
+      const ws = window.peerSocket
+      const deliver = ws.onmessage
+      const packets = []
+      const emit = play
+      const sounds = []
+      window.cues = () => [...walks, ...sounds]
+      ws.onmessage = (e) => {
+        const [op] = JSON.parse(e.data)
+        if (op === 'keys') return packets.push(e)
+        deliver(e)
+        if (op !== 'go') return
+        play = (kind, ...args) => {
+          if (kind === STOP || kind === PLANT) sounds.push(kind === STOP ? 'click' : 'drop')
+          return emit(kind, ...args)
+        }
+        press('step', friend.seat ? 4 : 2)
+        releaseDirection('step')
+        if (!friend.seat) plant()
+      }
+      window.releasePackets = () => {
+        ws.onmessage = deliver
+        for (const e of packets) deliver(e)
+      }
+    })
+  }
+  await white.tap('#go')
+  await Promise.all(
+    both.map((p) => p.waitForFunction(() => mode === 'running' && s[0] === 12, null, timeout)),
+  )
+  assert.equal(await red.textContent('#stage-name'), 'Vein')
+  assert.deepEqual(await red.evaluate(() => window.cues()), [1, 0, 'click'])
+  assert.deepEqual(await white.evaluate(() => window.cues()), [0, 1])
+  await Promise.all(both.map((p) => p.evaluate(() => window.releasePackets())))
+  for (const p of both) {
+    await p.waitForFunction(() => s[0] > 24, null, timeout)
+    assert.deepEqual(await p.evaluate(() => window.cues()), [1, 1, 'click', 'drop'])
+  }
+  console.log('Local cues played before delivery, confirmed the drop once and never echoed')
+  await Promise.all(both.map((p) => wait(p, 'over')))
+  assert.equal(await white.evaluate(() => s[2]), 2)
+  console.log('Matched snapshots, rematch with reversed winner and no campaign changes')
+  await white.tap('#leave-after')
+  await red.waitForSelector('#invite[open]')
+  await red.click('#cancel')
+  await red.goto('about:blank')
+  await red.goto(replay)
+  assert.equal(await red.textContent('#start-label'), 'Watch replay')
+  assert.equal(await red.textContent('#rival b'), 'White')
+  await red.click('#start')
+  await wait(red, 'over')
+  assert.equal(await red.evaluate(() => s[0]), snapshots[0][0])
+  assert.equal(await red.evaluate(() => s[2]), 1)
+  assert.deepEqual(errors, [])
+  console.log('Two-player replay reached the recorded result')
+} catch (error) {
+  for (const [i, p] of both.entries()) {
+    await photo(p, 'failure' + i).catch(() => {})
+    console.log(
+      await p
+        .evaluate(() => [
+          document.title,
+          document.querySelector('dialog[open] h2')?.textContent,
+          typeof mode === 'undefined' ? 'none' : mode,
+          typeof s === 'undefined' ? [] : [s[0], s[2], s[8], s[20]],
+        ])
+        .catch(() => null),
+    )
+  }
+  throw error
+} finally {
+  await Promise.all([desk.close(), phone.close(), relay.dispose()])
+}

@@ -25,14 +25,15 @@ function splash(p, dx, dy) {
   puddle(p, seed)
   if (!reduce.matches) bursts.push({ p, dx, dy, seed, t: s[0], last: -1 })
 }
-function events(old) {
+function events(old, heard) {
   let rebuild = false,
     count = 0,
     boxes = 0
   react(YOU, 0)
   react(CPU, 1)
-  footsteps(YOU, old)
-  footsteps(CPU, old)
+  for (const a of [YOU, CPU]) {
+    if (old[a] !== s[a] && heard?.step !== a) footstep(a, old[a + 5])
+  }
   const closed = s[SQUEEZE] === -120
   const opened = old[SQUEEZE] < 0 && !s[SQUEEZE]
   if (opened) {
@@ -61,7 +62,7 @@ function events(old) {
       play(STOP, pan, 0.63 * vary(0.05), 0.7)
       play(WET, pan, 0.75 * vary(0.09), 0.55, 0.032)
     }
-    if (s[FUSE + p]) fuse(p, pan)
+    if (s[FUSE + p]) fuse(p, pan, heard?.plant === s[OWNER + p])
     if (s[DIR + p] > 4 && s[TRAVEL + p] === 18) play(WET, pan, 1.12 * vary(0.14), 0.36)
     if (s[LINK + p] > 1 && old[LINK + p] <= 1) play(LIFT, pan, 1.3 * vary(0.06), 0.5)
     if (s[FIRE + p] === 24) {
@@ -83,7 +84,7 @@ function events(old) {
       if (old[TILE + p] === 2) {
         fracture(p, pan, boxes++)
         rebuild = true
-        if ([YOU, BACK].includes(s[SOURCE + p]) && (s[5] !== 2 || !old[ZONE + p])) award(p, '+10')
+        if (!s[39] && [YOU, BACK].includes(s[SOURCE + p]) && (s[5] !== 2 || !old[ZONE + p])) award(p, '+10')
       }
     }
     if (old[TRAVEL + p] === 1 && !s[DIR + p] && s[FUSE + p]) play(STOP, pan, 0.69 * vary(0.07), 0.64)
@@ -93,7 +94,7 @@ function events(old) {
       const kind = s[a + 4] !== old[a + 4] ? 3 : s[a + 9] !== old[a + 9] ? 2 : 1
       play(PICK, pan, (me ? 1 : 0.75) * vary(0.024), 0.79)
       if (kind > 1) play(kind === 2 ? GLASS : LIFT, pan, (kind === 2 ? 1.5 : 0.94) * vary(0.04), 0.62, 0.076)
-      if (me) award(p, ['', '2× RANGE', '+1 DROP', 'KICK'][kind])
+      if (a === controlled()) award(p, ['', '2× RANGE', '+1 DROP', 'KICK'][kind])
     }
   }
   const earned = s[6] & ~old[6]
@@ -161,6 +162,36 @@ function warning(p) {
         )
       }
       if (s[TILE + q] === 2) break
+    }
+  }
+}
+// Every draw reads the latest snapshot, including a correction on the same
+// tick. Bright pluses mark future fire. Only solid white cores can hurt.
+const incoming = new Int32Array(w.memory.buffer, warningPtr, 165)
+function imminentLanes() {
+  w.duel_warning(ptr, s.length, warningPtr, incoming.length)
+  for (const p of cells) {
+    const ticks = incoming[p]
+    if (!ticks || s[FIRE + p] || s[TILE + p] || edgeTime(p) <= 0) continue
+    const x = X(p)
+    const y = Y(p)
+    const strength = reduce.matches ? 0.8 : 1 - (ticks - 1) / 18
+    halo(board, x, y, 100, 0.44 + strength * 0.36)
+    // Keep a dark gap between marks. The line tightens toward each hit.
+    for (const d of [-1, 1, -15, 15]) {
+      if (!incoming[p + d] || s[TILE + p + d]) continue
+      const dx = abs(d) === 1 ? d : 0
+      const dy = abs(d) === 15 ? d / 15 : 0
+      for (let i = 0; i < 2; i++) {
+        const gap = 28 + i * 22 - strength * 9
+        char(board, x + dx * gap, y + dy * gap, 4, 0.85 + strength * 0.15, false, 3)
+      }
+    }
+    if (!s[FUSE + p]) char(board, x, y, 6, 0.76 + strength * 0.24, true, 3 + strength)
+    // The local sprite covers the center. Leave a pair of flanking marks
+    // visible outside its shadow, even on a narrow phone.
+    if (p === standing(controlled())) {
+      for (const sign of [-1, 1]) char(board, x + sign * 55, y, 0, 0.92, true, 3)
     }
   }
 }

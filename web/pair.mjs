@@ -1,0 +1,106 @@
+// Only align the first tick. Each browser measures time on its own clock.
+// A noisy or asymmetric route cannot hold the faster seat for over 100 ms.
+export function startWait(seat, rtts) {
+  if (!rtts) return 0
+  return Math.min(100, Math.max(0, (rtts[1 - seat] - rtts[seat]) / 2))
+}
+
+// Inputs are compact hex digits (direction + plant bit), indexed by tick.
+// Keep the full tape on each device and only one confirmed Wasm snapshot.
+// Rendering and local input cues can lead by 12 ticks. The effect callback
+// only runs once, after both commands for a tick are known.
+export class PairTimeline {
+  constructor(seat, state, step, effect, tracks = ['', '']) {
+    this.seat = seat
+    this.state = state
+    this.step = step
+    this.effect = effect
+    this.tracks = tracks
+    this.confirmed = state.slice()
+    this.scratch = state.slice()
+    this.latency = 1
+    this.jitter = 0
+    this.reconcile(false)
+  }
+  get tick() {
+    return this.confirmed[0]
+  }
+  get local() {
+    return this.tracks[this.seat]
+  }
+  get remote() {
+    return this.tracks[1 - this.seat]
+  }
+  get canStep() {
+    return !this.confirmed[2] && this.local.length < this.tick + 12 && this.local.length < 5100
+  }
+  // Estimate the age of the newest command in ticks, excluding older
+  // commands batched with it. An isolated outage should not set the pace.
+  tune(rtts) {
+    if (rtts) this.latency = Math.min(12, ((rtts[0] + rtts[1]) / 2) * (60 / 1000))
+  }
+  get horizon() {
+    // Cover a normal packet gap plus the next display frame. Beyond that
+    // keep the local player responsive but stop guessing new remote steps.
+    return Math.min(12, Math.ceil(this.latency + 2 * this.jitter) + 3)
+  }
+  shouldFlush(sent) {
+    // Send changes immediately. Spend less time batching on a slow link.
+    const batch = this.horizon >= 8 ? 1 : this.horizon >= 6 ? 2 : 3
+    return this.local.length - sent >= batch || this.local.at(-2) !== this.local.at(-1) || !this.canStep
+  }
+  input(command) {
+    if (!this.canStep) return
+    this.tracks[this.seat] += command.toString(16)
+    this.reconcile(true)
+  }
+  receive(at, keys) {
+    if (at !== this.remote.length || !/^[0-48-9abc]{1,6}$/.test(keys) || at + keys.length > 5100)
+      throw Error('Invalid input sequence')
+    this.tracks[1 - this.seat] += keys
+    const age = Math.max(0, this.local.length - this.remote.length + 1)
+    const error = age - this.latency
+    this.latency += error / 8
+    this.jitter += (Math.abs(error) - this.jitter) / 8
+    this.reconcile(true)
+  }
+  reconcile(emit) {
+    const s = this.state
+    s.set(this.confirmed)
+    const stop = Math.min(this.local.length, this.remote.length)
+    const [red, white] = this.tracks
+    while (s[0] < stop && !s[2]) {
+      const t = s[0]
+      this.step(parseInt(red[t], 16), parseInt(white[t], 16))
+      if (emit) this.effect(this.confirmed)
+      this.confirmed.set(s)
+    }
+    // Predict the held direction only. Never invent a plant or display an
+    // unconfirmed KO. A late command replaces the prediction on the next pass.
+    const held = parseInt(this.remote.at(-1) || '0', 16) & 7
+    const until = this.tick + this.horizon
+    while (s[0] < this.local.length && !s[2]) {
+      this.scratch.set(s)
+      const cmd = parseInt(this.local[s[0]], 16)
+      const rival = s[0] < until ? held : 0
+      if (this.seat === 0) this.step(cmd, rival)
+      else this.step(rival, cmd)
+      if (s[2]) {
+        s.set(this.scratch)
+        break
+      }
+    }
+  }
+  // Ordered delivery has drained the relay. Keep the agreed prefix and
+  // discard guesses without replaying sounds or redrawing permanent ink.
+  settle() {
+    this.tracks = this.tracks.map((track) => track.slice(0, this.tick))
+    this.state.set(this.confirmed)
+  }
+  // An accidental divergence check only. Neither player proves a win.
+  checksum() {
+    let v = 0
+    for (const word of this.confirmed) v = (Math.imul(v, 31) + word) | 0
+    return (v >>> 0).toString(16).padStart(8, '0')
+  }
+}

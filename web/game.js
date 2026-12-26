@@ -6,6 +6,7 @@ let mode = 'ready',
   buffered = 0,
   bufferTime = 0,
   slideTurn = 0,
+  releasedUntil = -1,
   planting = 0,
   soundOn = true,
   best = 0
@@ -19,6 +20,15 @@ try {
   best = Number(localStorage.bloodmanBest) || 0
   soundOn = localStorage.bloodmanSound !== 'off'
 } catch {}
+// An online build installs the invite controls. The standalone file has
+// no WebSocket code and can still play a recorded two-player tape.
+let friend = null
+const controlled = () => (friend?.seat === 1 ? CPU : YOU)
+function playerLabel(id) {
+  if (!s[39]) return id ? 'CPU' : 'You'
+  if (friend) return id === friend.seat ? 'You' : 'Friend'
+  return id ? 'White' : 'Red'
+}
 let saved = null,
   recording,
   replayInput = null,
@@ -54,15 +64,18 @@ function update() {
   display($('score'), s[1])
   display($('best'), best)
   loadout()
-  $('status').classList.toggle('charged', !!s[14])
+  $('status').classList.toggle('charged', !!s[controlled() + 6])
   supply()
 }
-function clear() {
-  held.clear()
+function clear(keepDirections = false) {
+  if (!keepDirections) {
+    held.clear()
+    releaseStick()
+  }
   slideTurn = 0
+  releasedUntil = -1
   buffered = 0
   planting = 0
-  document.querySelectorAll('.pressed').forEach((e) => e.classList.remove('pressed'))
 }
 function controls() {
   $('sound').setAttribute('aria-pressed', String(soundOn))
@@ -72,11 +85,17 @@ function controls() {
   $('again').hidden = mode !== 'paused'
   $('again').textContent = replayInput ? 'Exit replay' : 'Restart arena'
   $('again').title = $('again').textContent + ' (R)'
-  $('touch').inert = !!replayInput || !['ready', 'intro', 'running'].includes(mode)
+  if (friend) friend.controls()
+  $('touch').inert = !!replayInput || !['ready', 'intro', 'staged', 'running'].includes(mode)
 }
 function change(next) {
-  if (mode === 'intro' && next !== mode) cutPhrase()
-  clear()
+  if (next === 'intro') sizeFaceOff(true)
+  if (mode === 'intro' && next !== mode) {
+    sizeFaceOff(false)
+    cutPhrase()
+    rendered = -99
+  }
+  clear(next === 'staged' || ((mode === 'intro' || mode === 'staged') && next === 'running'))
   if (mode !== next && next !== 'ending' && next !== 'over') interfaceCue(next, mode)
   mode = next
   dirty = true
@@ -103,7 +122,7 @@ function change(next) {
   if (mode === 'over' || mode === 'round') {
     const won = !replayInput && s[2] === 1
     const complete = won && s[5] === arenas.length - 1
-    const title = complete ? 'Run complete' : ['', 'You win', rivals[s[5]] + ' wins', 'Draw'][s[2]]
+    const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[2]]
     const highlight = s[6] & 1 ? 'Return' : s[6] & 2 ? 'Chain ×3' : s[6] & 4 ? 'Close call' : ''
     const [name, detail] = arenas[checkpoint.arena]
     const finish = practice > 0 ? 'Final arena cleared.' : 'All four arenas cleared.'
@@ -124,7 +143,7 @@ function change(next) {
   }
   if (mode === 'help') {
     const touch = getComputedStyle($('touch')).display !== 'none'
-    const input = touch ? 'Arrows to move. Tap Plant.' : 'Move with arrows or WASD. Space to plant.'
+    const input = touch ? 'Drag to move. Tap Plant.' : 'Move with arrows or WASD. Space to plant.'
     $('message').innerHTML =
       '<h2>How to play</h2>' +
       '<p>You’re <em>red</em>. One hit. Win to advance.<br>' +
@@ -140,10 +159,31 @@ function change(next) {
       '<a href="https://blood-lang.org/" target="_blank" rel="noopener">written in Blood ↗</a>'
     $('go').textContent = previous === 'running' ? 'Resume' : 'Back'
   }
+  if (mode === 'over' && s[39]) {
+    const winner =
+      s[2] === 3
+        ? 'Draw'
+        : friend
+          ? s[2] === friend.seat + 1
+            ? 'You win'
+            : 'Friend wins'
+          : s[2] === 1
+            ? 'Red wins'
+            : 'White wins'
+    $('message').innerHTML =
+      '<div class="round-label">' +
+      arenas[s[5]][0] +
+      ' · ' +
+      (friend ? 'Duel' : 'Replay') +
+      '</div><h2>' +
+      winner +
+      '</h2>'
+    if (friend) friend.result()
+  }
   controls()
 }
 function watch() {
-  if (!saved || !['over', 'ready'].includes(mode)) return
+  if (friend || !saved || !['over', 'ready'].includes(mode)) return
   loadRound(saved[0])
   start()
 }
@@ -164,6 +204,7 @@ function reset() {
   loadRound(newRound(seed, checkpoint.arena, checkpoint.score), false)
 }
 function restart() {
+  if (friend) return
   const playNow = mode !== 'ready' && !replayInput
   reset()
   if (playNow) start()
@@ -171,11 +212,25 @@ function restart() {
 function loadRound(round, watching = true) {
   recording = round
   replayInput = watching ? playback(round) : null
-  w.duel_start(ptr, s.length, round.seed, round.arena, round.startScore)
+  if (round.pair || friend) w.duel_pair(ptr, s.length, round.seed, round.arena)
+  else w.duel_start(ptr, s.length, round.seed, round.arena, round.startScore)
   s[RECORDING] = previousRules.get(round.originalRules) ?? 0
-  $('rival').querySelector('b').textContent = rivals[s[5]]
-  $('rival').setAttribute('aria-label', 'CPU · ' + rivals[s[5]])
-  $('stage-number').textContent = 'Arena ' + (s[5] + 1) + '/' + arenas.length
+  $('shell').classList.toggle('paired', !!s[39])
+  $('human').querySelector('b').textContent = playerLabel(0)
+  const rival = playerLabel(1)
+  $('rival').querySelector('b').textContent = rival
+  $('rival').setAttribute('aria-label', friend ? 'White · ' + rival : rival)
+  $('board').setAttribute(
+    'aria-label',
+    'Bloodman. ' + playerLabel(0) + ' in red at top left. ' + playerLabel(1) + ' in white at bottom right.',
+  )
+  $('stage-number').textContent = s[39]
+    ? friend
+      ? friend.seat
+        ? 'You · White'
+        : 'You · Red'
+      : 'Duel replay'
+    : 'Arena ' + (s[5] + 1) + '/' + arenas.length
   $('stage-name').textContent = arenas[s[5]][0]
   smears.clearRect(0, 0, W, H)
   stains.fill(0)
@@ -198,6 +253,7 @@ function nextReplayRound() {
   start()
 }
 function start(skip = false) {
+  if (friend) return
   if (mode === 'intro') {
     rendered = -99
     change('running')
@@ -221,15 +277,18 @@ function start(skip = false) {
   change('running')
 }
 function primary() {
+  if (friend) return friend.primary()
   if (mode === 'round') nextReplayRound()
   else if (mode === 'help') change(previous)
   else start()
 }
 function pause() {
+  if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
   else primary()
 }
 function help() {
+  if (friend) return
   if (mode === 'ending' || mode === 'intro') return
   if (mode === 'help') {
     primary()
@@ -251,12 +310,23 @@ function mute() {
   controls()
   if (soundOn) interfaceCue('sound', mode)
 }
+function releaseDirection(key) {
+  const a = controlled()
+  if (s[a + 2] && held.get(key) === s[a + 5]) releasedUntil = s[0] + 3
+  held.delete(key)
+}
 function press(key, d) {
   if (replayInput) return
   if (mode === 'ready' || mode === 'intro') start(true)
-  if (mode !== 'running') return
-  // Sliding a thumb across the D-pad overlaps the two directions for one step.
-  slideTurn = typeof key === 'number' ? held.get(key) || 0 : 0
+  if (mode !== 'running' && !(friend && (mode === 'intro' || mode === 'staged'))) return
+  // A tiny gap between keys (or crossing the stick center) should have
+  // the same one-step corner assist as overlapping them. Blood still
+  // decides whether it is safe to carry the old heading through a turn.
+  const a = controlled()
+  const forward = s[a + 5]
+  const rolling = s[a + 2] && (releasedUntil >= s[0] || [...held.values()].includes(forward))
+  slideTurn = held.get(key) || (rolling ? forward : 0)
+  releasedUntil = -1
   held.delete(key)
   held.set(key, d)
   buffered = d
@@ -267,32 +337,55 @@ function plant() {
   if (mode === 'ready' || mode === 'intro') start(true)
   if (mode === 'running') planting = 7
 }
-function advance() {
-  old.set(s)
+function readControls() {
   const directions = [...held.values()]
   const wanted = buffered || directions.at(-1) || 0
-  const forward = directions.findLast((value) => value !== wanted) || slideTurn
-  let d = forward ? w.duel_steer(ptr, s.length, wanted, forward) : wanted
-  let bomb = planting > 0
-  if (replayInput) [d, bomb] = replayInput(s[0])
-  else recordInput(recording, s[0], d, bomb)
-  w.duel_step(ptr, s.length, d, +bomb)
-  if (s[10] === 9) slideTurn = 0
-  if ((s[10] === 9 && d === wanted) || --bufferTime <= 0) buffered = 0
-  if (bomb) planting = s[15] === 11 ? 0 : planting - 1
+  const forward = directions.findLast((value) => value !== wanted) || (held.size ? slideTurn : 0)
+  const d = !forward
+    ? wanted
+    : friend
+      ? w.duel_turn(ptr, s.length, friend.seat, wanted, forward)
+      : w.duel_steer(ptr, s.length, wanted, forward)
+  return [wanted, d, planting > 0]
+}
+function usedControls(wanted, d, bomb) {
+  const a = controlled()
+  if (s[a + 2] === 9) slideTurn = 0
+  if ((s[a + 2] === 9 && d === wanted) || --bufferTime <= 0) buffered = 0
+  if (bomb) planting = s[a + 7] === 11 ? 0 : planting - 1
+}
+function feedback(heard) {
   shake *= 0.77
   if (shake < 0.1) shake = 0
-  events(old)
+  events(old, heard)
   supply()
   if (
     old[1] !== s[1] ||
     old[11] !== s[11] ||
     old[23] !== s[23] ||
+    old[12] !== s[12] ||
     old[14] !== s[14] ||
+    old[17] !== s[17] ||
+    old[26] !== s[26] ||
     old[24] !== s[24] ||
     old[29] !== s[29]
   )
     update()
+}
+function advance() {
+  if (friend) return friend.advance()
+  old.set(s)
+  if (recording.pair) {
+    const [red, white] = recording.pair
+    w.duel_step_pair(ptr, s.length, parseInt(red[s[0]], 16), parseInt(white[s[0]], 16))
+  } else {
+    let [wanted, d, bomb] = readControls()
+    if (replayInput) [d, bomb] = replayInput(s[0])
+    else recordInput(recording, s[0], d, bomb)
+    w.duel_step(ptr, s.length, d, +bomb)
+    usedControls(wanted, d, bomb)
+  }
+  feedback()
   if (
     replayInput &&
     (s[2] || s[0] >= recording.ticks) &&
@@ -308,15 +401,18 @@ function advance() {
     if (!replayInput) {
       finishRound(recording, s)
       finishArena()
-      saved = [recording]
-      try {
-        localStorage.bloodmanReplay = encodeMatch(rules, saved)
-      } catch {}
+      remember()
     }
     change('ending')
     ended = clock
     outcome(s[2])
   }
+}
+function remember() {
+  saved = [recording]
+  try {
+    localStorage.bloodmanReplay = encodeMatch(rules, saved)
+  } catch {}
 }
 function loop(now) {
   const dt = min(0.12, max(0, (now - last) / 1000))
@@ -374,6 +470,7 @@ for (const [id, run] of Object.entries({
   })
 }
 window.addEventListener('keydown', (e) => {
+  if (friend?.dialog.open) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if ((e.code === 'Space' || e.code === 'Enter') && e.target.closest?.('button,a')) return
   if (
@@ -393,9 +490,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Enter') primary()
   else if (e.code !== 'Escape' || !['ready', 'over'].includes(mode)) pause()
 })
-window.addEventListener('keyup', (e) => held.delete(e.code))
+window.addEventListener('keyup', (e) => releaseDirection(e.code))
 function away() {
   clear()
+  if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
   if (audio?.state === 'running') audio.suspend().catch(() => {})
 }
@@ -403,30 +501,6 @@ window.addEventListener('blur', away)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) away()
 })
-const pad = $('pad')
-function finger(e) {
-  const r = pad.getBoundingClientRect()
-  const x = e.clientX - r.left - r.width / 2,
-    y = e.clientY - r.top - r.height / 2
-  const d = abs(x) > abs(y) ? (x < 0 ? 4 : 2) : y < 0 ? 1 : 3
-  if (held.get(e.pointerId) !== d) {
-    press(e.pointerId, d)
-    for (const b of pad.children) b.classList.toggle('pressed', Number(b.dataset.dir) === d)
-  }
-}
-pad.onpointerdown = (e) => {
-  e.preventDefault()
-  pad.setPointerCapture(e.pointerId)
-  finger(e)
-}
-pad.onpointermove = (e) => {
-  if (pad.hasPointerCapture(e.pointerId)) finger(e)
-}
-pad.onlostpointercapture = (e) => {
-  held.delete(e.pointerId)
-  slideTurn = 0
-  for (const b of pad.children) b.classList.remove('pressed')
-}
 $('plant').onpointerdown = (e) => {
   e.preventDefault()
   plant()
@@ -434,6 +508,13 @@ $('plant').onpointerdown = (e) => {
 $('plant').onclick = (e) => {
   if (!e.detail) plant()
 }
+// Opening a copied link in a tab already showing the game can change
+// only its fragment. Run the same boot path as a freshly opened link.
+window.addEventListener('hashchange', () => {
+  if (!friend && /^#(watch|duel)=/.test(location.hash)) location.reload()
+})
 if (shared) loadRound(saved[0])
 else reset()
+if (typeof installDuel === 'function' && shareable) installDuel()
 requestAnimationFrame(loop)
+warmAudio()

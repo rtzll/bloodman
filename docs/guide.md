@@ -6,11 +6,13 @@
 
 From the project root, run `node serve.mjs` and open [the demo board](http://127.0.0.1:5192/?seed=1&arena=pulse). Move two squares right and plant a drop. Move two down and plant another. Go two left and one up to hide behind the gray block. The first drop will set off the second, opening three crates. Each link gets a rising note and up to 100 ms before it bursts. A shorter fuse always wins. Once the bright blast fades, walk back up and collect the double chevron in the top row. Plant a fresh drop, step left and walk right into it to kick it down the lane.
 
+Bright plus signs mark the blast path up to 300 ms in advance. The [Blood forecast](../engine/warning.blood) follows rolling drops, currents and chain reactions. A kick can change the path at the last moment. The warning itself is harmless.
+
 ## Controls
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | Arrows or WASD | Hold or slide across the arrows |
+| Move | Arrows or WASD | Drag the stick or tap an arrow |
 | Plant a drop | Space | Plant |
 | Start, continue or resume | Enter | Play |
 | Pause | P or Esc | Pause |
@@ -19,7 +21,9 @@ From the project root, run `node serve.mjs` and open [the demo board](http://127
 | Watch last replay | V | Arena result → Watch replay |
 | Rules | ? | Question mark |
 
-Hold a direction and press the next one just before a turn. You’ll keep moving around the pillar until the turn opens. Sliding a thumb across the arrows gives the same one-step assist.
+Hold a direction and press the next one just before a turn. You’ll keep moving around the pillar until the turn opens. A gap of up to three ticks (50 ms) between directions during a step still counts as a turn. On touchscreens, slide the stick around a corner for the same one-step assist.
+
+Rest your thumb on the center, then drag to run. The stick holds your direction through small sideways movements. A quick sideways stroke can turn early, even after a long drag. Return to center or lift to stop at the next tile. Tap an arrow for a single step. Your other thumb can tap **Plant** as you move.
 
 Each new arena opens with a 1.5-second face-off. Press Enter or tap the board to skip. Move or plant to start immediately with that input. Retries, replays and reduced motion skip the entrance.
 
@@ -62,11 +66,18 @@ The browser saves your next arena and score after each win when local storage is
 
 For practice, open `?arena=pulse`, `?arena=vein`, `?arena=clot` or `?arena=systole`. Practice runs leave your saved arena and score alone. Use `just simulate 256 3` for Systole. Simulation IDs start at 0 for Pulse.
 
-## Boards and rival
+## Boards and CPU tactics
 
 [The generator](../engine/arena.blood) keeps a fixed set of pillars and places 24, 26 or 28 crates. Every crate and hidden pickup has a partner across the center. Each player gets a loop around the nearest pillar and three closed exits out of four. A flood fill rejects starts with fewer than nine or more than 22 reachable tiles. Both sides can reach the central drop by breaking one or two crates. The symmetry and route checks draw on [Pommerman's board generator](https://github.com/MultiAgentLearning/playground/blob/master/pommerman/utility.py).
 
-[The rival](../engine/rival.blood) searches for cover, pickups and firing positions. Before planting, it predicts chain reactions and checks that it can escape. It commits to a step and only reacts to your drops late in the countdown. Rookie keeps a little distance and leaves time between plants. Trickster pursues Kick and aims from upstream. Hunter tries to cut off the next tile in your path, so a quick reversal can fool it. Executioner can plant twice on consecutive steps to send a chain around a corner. Use two drops to cut off a retreat. Once the rival picks up Kick, it can send a drop back down an open lane. The kick mechanic also appears in [BomberPengu](https://bomberpengu.online/) and the [Bomberman Online manual](https://www.digitpress.com/library/manuals/dreamcast/bomberman_online.pdf#page=4).
+[The CPU](../engine/rival.blood) searches for cover, pickups and firing positions. Before planting, it predicts chain reactions and checks that it can escape. It commits to a step and only reacts to your drops late in the countdown. Its tactics change with the arena.
+
+- In **Pulse**, the CPU keeps its distance and leaves time between plants.
+- In **Vein**, it pursues Kick and aims from upstream.
+- In **Clot**, it tries to cut off your next step. A quick reversal can fool it.
+- In **Systole**, it can plant on consecutive steps to send a chain around a corner.
+
+Use two drops to cut off a retreat. Once the CPU picks up Kick, it can send a drop back down an open lane. The kick mechanic also appears in [BomberPengu](https://bomberpengu.online/) and the [Bomberman Online manual](https://www.digitpress.com/library/manuals/dreamcast/bomberman_online.pdf#page=4).
 
 To practice on the same board, use `?seed=0` through `?seed=65535`. Replays always use the original layout.
 
@@ -74,11 +85,51 @@ To practice on the same board, use `?seed=0` through `?seed=65535`. Replays alwa
 
 Blood shades them on a 60 × 50 character grid. The same image drives the small player and the large portrait. The keycaps and buttons use the same glyph sheet as the arena.
 
-The [nine synthesized voices](../engine/sound.blood) include the bubble, wick, double thump, glass fragments and splash. [The mixer](../web/audio.js) adds eight dry transients. Try toggling pause several times. Fast presses get quieter and climb in pitch. Each foot alternates, turns get a sharper accent and stained tiles add a wet sound. Kicks layer a sharp tap with a wet slide. Listen for the heartbeat to speed up in danger. The closing lanes and the floor in Systole keep the double beat in time. Each rival answers your two-note entrance with a different call. All four return when you clear Systole. Charged blasts and long chains briefly muffle the splash while leaving fuse ticks clear. A drop's location sets its stereo position. The fuse always speeds up at the same intervals.
+The [nine synthesized voices](../engine/sound.blood) include the bubble, wick, double thump, glass fragments and splash. [The mixer](../web/audio.js) adds eight dry transients. Try toggling pause several times. Fast presses get quieter and climb in pitch. Each foot alternates, turns get a sharper accent and stained tiles add a wet sound. Kicks layer a sharp tap with a wet slide. Listen for the heartbeat to speed up in danger. The closing lanes and the floor in Systole keep the double beat in time. The CPU answers your two-note entrance with a different call in each arena. All four calls return when you clear Systole. Charged blasts and long chains briefly muffle the splash while leaving fuse ticks clear. A drop's location sets its stereo position. The fuse always speeds up at the same intervals.
 
 ## Replays
 
 Use **Watch replay** at the end or press **V** at the start. A shared link opens with **Watch replay** as the main action. Playback respects pause and mute. Pause and choose **Exit replay** to return to your own run. The browser keeps your most recent duel when storage is available. When the game runs over HTTP or HTTPS, **Copy link** puts the inputs in the URL fragment. The recipient needs access to the same build at that address. Localhost links work on the machine serving the game. When you open the HTML file directly, you can still watch your replay. The game hides **Copy link** to keep your local file path private. Recordings from the previous one-win and first-to-three builds use the original rival and timing. Other incompatible recordings show **Replay unavailable**.
+
+## Testing with a phone
+
+1. Connect both devices to the same trusted Wi-Fi and run `npm run dev:lan`. This makes the game available on the local network until you stop it with Ctrl+C.
+2. On the computer, open the printed address, for example `http://192.168.1.23:5193/`. Choose **Challenge a friend** there to make a fresh invitation.
+3. Scan the QR code with the phone and tap **Play**. Keep both game windows visible.
+
+The default `npm run dev` listens on this computer only. If the computer has several private addresses, select the Wi-Fi address explicitly, for example `HOST=192.168.1.23 npm run dev`. If the phone cannot load even the printed address, check that the network allows devices to reach each other.
+
+The invitation uses the address you opened. A loopback link points back to the device scanning it. This development server uses plain HTTP, so browser sharing options can be limited. Use HTTPS for a public host. The QR encoder runs on the device.
+
+### What the relay does
+
+One [Durable Object](../relay/worker.ts) coordinates a pair of WebSockets. The invitation expires after five minutes. Its first guest claims white by tapping Play. A preview of the link never claims a seat. Each browser holds a separate seat key in memory. Treat the invitation like a private link.
+
+The [Blood engine](../engine/pair.blood) runs on the two devices. The Worker assigns a seed and relays ordered commands. It checks the origin, rules version, seat, message format, sequence and traffic limits. It stores short-lived invitation and match metadata. The complete input tracks stay in the browsers. A final checksum helps catch an accidental mismatch. This is friendly play, and a modified client can still automate its moves.
+
+The relay times three quick round trips during the intro. The closer device waits up to 100 ms at the start to line up the first tick. Each player finishes the intro before that tick. If one device is slower, the other shows **Waiting for white** or **Waiting for red**. Keep the game visible on both devices. A fresh round allows up to 30 seconds for both players to get ready.
+
+Your controls use the same 60 Hz clock as solo play. The [browser](../web/pair.mjs) predicts up to 12 ticks (200 ms) of movement while waiting for the other player. The browser estimates how old incoming commands are and how much that varies. It sends smaller batches on slow links and stops extending a stale direction once the usual delivery window passes. You hear your footsteps and the first Plant click on that local timing. The drop sound, rival actions, hits and results wait for both inputs. A late command can correct a predicted move, and a longer gap can briefly pause movement.
+
+If the prediction window is full for another 200 ms, the relay briefly holds both clocks. The players keep their shared inputs, drop any remaining guesses and resume on the same connection. A short “Syncing…” label appears while they wait.
+
+If a socket drops, keep the page open. The players have 15 seconds to reconnect, then both replay their inputs up to the last tick they agreed on. Reloading discards the seat key. Duels run continuously without a pause button.
+
+**Copy replay** shares both input tracks in the URL fragment. It contains no seat keys. Watching a duel works offline with a compatible build. **V** at the start plays the last saved match. Anyone with a replay link can watch it.
+
+### Multiplayer checks
+
+Run `npm ci` and install the two Playwright browsers as described in the [README](../README.md#build-and-test).
+
+| Command | What it checks |
+| --- | --- |
+| `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
+| `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
+| `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
+| `node pair-test.mjs` | Two Wasm instances with jitter and delayed packets compared against a third instance and the replay |
+| `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
+| `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
+| `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
 ## Testing and capture
 
