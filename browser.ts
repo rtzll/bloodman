@@ -1,8 +1,9 @@
 import { silenceSpeakers } from './silent-page.ts'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 await mkdir('target', { recursive: true })
+const originalPCM = (await readFile('assets/foley.pcm')).toString('base64')
 const url = new URL('index.html?seed=1', import.meta.url).href
 for (const [browser, width, height, touch] of [
   [chromium, 1440, 900, false],
@@ -117,18 +118,19 @@ for (const [browser, width, height, touch] of [
     )
     // Preparing sounds early or on first use must produce identical PCM.
     assert.equal(
-      await p.evaluate(() => {
-        const original = new Int16Array(Uint8Array.from(atob(foley), (c) => c.charCodeAt(0)).buffer)
+      await p.evaluate((pcm) => {
+        const original = new Int16Array(Uint8Array.from(atob(pcm), (c) => c.charCodeAt(0)).buffer)
         for (let i = 0; i < bank.length; i++) {
           const samples = voiceBuffer(i).getChannelData(0)
           if (i < 9) {
             w.duel_voice(buf, samples.length, i)
             const expected = new Float32Array(w.memory.buffer, buf, samples.length)
             if (!samples.every((v, j) => v === expected[j])) return false
-          } else if (!samples.every((v, j) => v === original[(i - 9) * 4800 + j] / 32768)) return false
+          } else if (samples.length !== 4800 ||
+            !samples.every((v, j) => v === original[(i - 9) * 4800 + j] / 32768)) return false
         }
         return true
-      }),
+      }, originalPCM),
       true,
     )
     await p.evaluate(() => {

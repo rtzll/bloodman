@@ -111,13 +111,17 @@ function voiceBuffer(i: number) {
     w.duel_voice(buf, n, i)
     clip.copyToChannel(new Float32Array(w.memory.buffer, buf, n), 0)
   } else {
-    // Each 4,800-sample PCM16 tap ends on a base64 group boundary.
-    const stride = (n * 2 * 4) / 3
-    const start = (i - voiceLengths.length) * stride
-    const bytes = atob(foley.slice(start, start + stride))
-    const tap = new Int16Array(Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer)
+    // Rejoin the two byte streams from packFoley and wrap each sum to
+    // signed PCM16. The buffer's remaining frames are already silent.
+    const bytes = atob(foley[i - voiceLengths.length])
+    const length = bytes.length / 2
     const wave = clip.getChannelData(0)
-    for (let j = 0; j < n; j++) wave[j] = tap[j] / 32768
+    let sample = 0
+    for (let j = 0; j < length; j++) {
+      const delta = bytes.charCodeAt(j) | (bytes.charCodeAt(j + length) << 8)
+      sample = ((sample + delta) << 16) >> 16
+      wave[j] = sample / 32768
+    }
   }
   bank[i] = clip
   return clip

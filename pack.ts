@@ -4,6 +4,30 @@ import { createHash } from 'node:crypto'
 const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').slice(0, 16)
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
+
+// Keep each tap independently decodable. Neighbouring samples tend to be
+// close, so the high bytes of their differences compress well together.
+function packFoley() {
+  const pcm = file('assets/foley.pcm')
+  const frames = 4800
+  if (pcm.length !== 8 * frames * 2) throw Error('Expected eight 100 ms PCM16 taps at 48 kHz')
+  return Array.from({ length: 8 }, (_, i) => {
+    const tap = pcm.subarray(i * frames * 2, (i + 1) * frames * 2)
+    let length = frames
+    while (length && tap.readInt16LE((length - 1) * 2) === 0) length--
+    const bytes = Buffer.alloc(length * 2)
+    let previous = 0
+    for (let j = 0; j < length; j++) {
+      const sample = tap.readInt16LE(j * 2)
+      const delta = sample - previous
+      bytes[j] = delta & 255
+      bytes[j + length] = (delta >> 8) & 255
+      previous = sample
+    }
+    return bytes.toString('base64')
+  })
+}
+
 // Bundle imported libraries once. The rest of the page stays a classic
 // script so the offline file and the capture tools share the same globals.
 export function script(name: string) {
@@ -56,7 +80,7 @@ export function gamePage(online = false) {
         'const {Platform,stateWords,maxTicks,newRound,recordInput,playback,finishRound,previousRules,encodeMatch,decodeMatch,StickIntent} = Bloodman;',
         online ? 'const {DuelSeries,PairTimeline,startWait,startDuel,qrcode} = Bloodman;' : '',
         'const binary="' + data('web/duel.wasm') + '";',
-        'const foley="' + data('assets/foley.pcm') + '";',
+        'const foley=' + JSON.stringify(packFoley()) + ';',
         ...['art', 'hud', 'effects', 'audio', 'arenas', 'finish', 'finale', 'intro', 'touch', 'game'].map(
           script,
         ),
