@@ -13,7 +13,9 @@ import {
 const module = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function engine() {
   const w = new WebAssembly.Instance(module).exports as import('./web/engine.ts').Engine
-  const ptr = w.blood_alloc(stateWords * 4, 16)
+  w.__wasm_call_ctors?.()
+  const ptr = w.blood_alloc(stateWords * 4, 16) >>> 0
+  assert(ptr !== 0)
   return {
     state: new Int32Array(w.memory.buffer, ptr, stateWords),
     bytes: Buffer.from(w.memory.buffer, ptr, stateWords * 4),

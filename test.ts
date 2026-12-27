@@ -5,18 +5,18 @@ import assert from 'node:assert/strict'
 
 // Catch drift on the Blood side even when CI uses the checked-in Wasm.
 const offsets = new Map<string, number>()
-for (const name of ['duel', 'pair', 'replay', 'run', 'scoring', 'variants']) {
-  const source = readFileSync('engine/' + name + '.blood', 'utf8')
-  for (const [, field, word] of source.matchAll(/^priv const (\w+): u64 = (\d+)$/gm))
-    offsets.set(field, Number(word))
-}
-for (const [field, word] of Object.entries({ ...Slot, ...Actor }))
+const snapshotSource = readFileSync('engine/snapshot.blood', 'utf8')
+for (const [, field, word] of snapshotSource.matchAll(/^priv const (\w+): u64 = (\d+)$/gm))
+  offsets.set(field, Number(word))
+for (const [field, word] of Object.entries({ ...Slot, ...Actor, STATE_WORDS: stateWords }))
   assert.equal(offsets.get(field), word, 'Blood snapshot field ' + field)
 
 const bytes = readFileSync('web/duel.wasm')
 const w = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as import('./web/engine.ts').Engine
-const ptr = w.blood_alloc(stateWords * 4, 16),
-  audio = w.blood_alloc(36000 * 4, 16)
+w.__wasm_call_ctors?.()
+const ptr = w.blood_alloc(stateWords * 4, 16) >>> 0,
+  audio = w.blood_alloc(36000 * 4, 16) >>> 0
+assert(ptr !== 0 && audio !== 0)
 const s = new Int32Array(w.memory.buffer, ptr, stateWords)
 const reset = (seed: number) => w.duel_reset(ptr, s.length, seed)
 const tick = (move = 0, bomb = 0) => w.duel_step(ptr, s.length, move, bomb)

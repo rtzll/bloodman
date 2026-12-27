@@ -10,7 +10,9 @@ const frame = 1000 / 60
 
 function device(seed: number) {
   const w = new WebAssembly.Instance(wasm).exports as import('./web/engine.ts').Engine
-  const p = w.blood_alloc(stateWords * 4, 16)
+  w.__wasm_call_ctors?.()
+  const p = w.blood_alloc(stateWords * 4, 16) >>> 0
+  assert(p !== 0)
   const s = new Int32Array(w.memory.buffer, p, stateWords)
   w.duel_pair(p, s.length, seed, seed % 4)
   return [s, (r: number, b: number) => w.duel_step_pair(p, s.length, r, b)] as const

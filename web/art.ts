@@ -19,7 +19,12 @@ let masonry: HTMLCanvasElement, crate: HTMLCanvasElement
 // the shared glyph atlas before drawing any textures or accepting input.
 function initArt(instance: WebAssembly.Instance) {
   w = instance.exports as import('./engine.ts').Engine
-  const alloc = (n: number) => w.blood_alloc(n * 4, 16)
+  w.__wasm_call_ctors?.()
+  const alloc = (n: number) => {
+    const p = w.blood_alloc(n * 4, 16) >>> 0
+    if (!p) throw new Error('Wasm allocation failed')
+    return p
+  }
   ptr = alloc(stateWords)
   atlasPtr = alloc(160 * 640)
   figPtr = alloc(60 * 50)

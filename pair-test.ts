@@ -54,7 +54,9 @@ console.log(seriesCount, 'best-of-five series passed across', wireRound, 'boards
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 function device() {
   const w = new WebAssembly.Instance(wasm).exports as import('./web/engine.ts').Engine
-  const p = w.blood_alloc(stateWords * 4, 16)
+  w.__wasm_call_ctors?.()
+  const p = w.blood_alloc(stateWords * 4, 16) >>> 0
+  assert(p !== 0)
   const s = new Int32Array(w.memory.buffer, p, stateWords)
   return {
     s,

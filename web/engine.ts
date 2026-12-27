@@ -2,6 +2,7 @@
 type Slice = [address: number, length: number]
 export interface Engine extends WebAssembly.Exports {
   memory: WebAssembly.Memory
+  __wasm_call_ctors(): void
   blood_alloc(bytes: number, alignment: number): number
   duel_reset(...args: [...Slice, seed: number]): void
   duel_start(...args: [...Slice, seed: number, arena: number, score: number]): void
