@@ -68,7 +68,7 @@ npm run test:browser
 
 `npm run check:release` builds the offline page, hosted game and relay, then runs type checks, game tests and simulated network duels. It does not deploy.
 
-To change the engine, use Blood 0.0.23, LLVM and LLD 22, Node 26 and [just](https://just.systems/). Put the LLVM and LLD tools on your PATH.
+To change the engine, use Blood 0.0.25, LLVM and LLD 22, Node 26 and [just](https://just.systems/). Put the LLVM and LLD tools on your PATH.
 
 ```sh
 blood pkg fetch

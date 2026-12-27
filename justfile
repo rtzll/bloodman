@@ -15,7 +15,10 @@ font:
     uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 pyftsubset assets/openmono-kinky-400.woff2 --flavor=woff2 --output-file=assets/openmono-game.woff2 --unicodes=20-7E,B0,B7,D7,2013,2019,201C,201D,2026,2190-2193,2197,25B6
 
 test:
+    blood check .
+    blood lint . --dead
     blood test .
+    blood test . --guard --skip-tag fuzz
     npm test
     npm run test:duels
     node simulate.ts 32
