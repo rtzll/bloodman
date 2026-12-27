@@ -1,7 +1,8 @@
+/// Bloodman: deterministic 60 Hz arcade duel engine, procedural glyph renderer, and synth voices for WebAssembly.
 Package {
     name: "bloodman"
     src: "engine"
-    entry: "bloodman.root"
+    toolchain: "0.0.25"
     caps: []
     test_caps: []
     test_deps: [Dep { name: "verify", source: .Blood }]

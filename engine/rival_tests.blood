@@ -49,7 +49,7 @@ test "Executioner links a second shot and turns out of its path" {
     s[CPU + PREVIOUS_CELL] = 18
     s[CPU + COOLDOWN] = 0
     s[FUSE + 17] = 115
-    s[OWNER + 17] = 20
+    s[OWNER + 17] = WHITE_ID
     s[REACH + 17] = 2
     for p in 46..50 { s[TILE + p] = 0 }
     think(mut s)

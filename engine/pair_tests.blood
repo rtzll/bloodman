@@ -1,5 +1,28 @@
 namespace bloodman
 
+priv fn mirror_cmd(cmd: i32) -> i32 {
+    let dir = cmd & 7
+    let flipped = match dir {
+        1 => 3,
+        2 => 4,
+        3 => 1,
+        4 => 2,
+        _ => 0,
+    }
+    (cmd & 8) | flipped
+}
+
+priv fn check_pair_invariants(s: [i32], replica: [i32]) -> Option<str> {
+    for j in 0..STATE_WORDS {
+        if s[j] != replica[j] { return .Some("pair replay diverged") }
+    }
+    for a in [YOU, CPU] {
+        if s[a + MOVE_TICKS] < 0 || s[a + MOVE_TICKS] > 9 { return .Some("move_ticks out of bounds") }
+        if s[a + COOLDOWN] < 0 || s[a + COOLDOWN] > 11 { return .Some("cooldown out of bounds") }
+    }
+    check_board_invariants(s)
+}
+
 test "pair start is symmetric in every arena and neither player has an AI" {
     let s = fixture()
     for arena: i32 in 0..4 {
@@ -45,7 +68,7 @@ test "pair overlapping players share a pickup and cannot double plant" {
     assert s[FUSE + 16] == 0 && s[SCORE] == 0
     s[YOU + COOLDOWN] = 2
     advance_pair(mut s, 8, 8)
-    assert s[FUSE + 16] == WICK && s[OWNER + 16] == 20
+    assert s[FUSE + 16] == WICK && s[OWNER + 16] == WHITE_ID
 }
 
 test "pair volley depends on both players' actual commands even against Rookie" {
@@ -57,10 +80,10 @@ test "pair volley depends on both players' actual commands even against Rookie" 
     for _ in 0..5 { advance_pair(mut s, 0, 0) }
     advance_pair(mut s, 0, 4)
     assert s[VOLLEY + 1] == 20 && s[DIR + 19] == 12
-    assert s[OWNER + 19] == 20 && s[FUSE + 19] == 73 && s[KICKER + 19] == 20
+    assert s[OWNER + 19] == WHITE_ID && s[FUSE + 19] == 73 && s[KICKER + 19] == WHITE_ID
     for _ in 0..5 { advance_pair(mut s, 0, 0) }
     advance_pair(mut s, 2, 0)
-    assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && s[KICKER + 18] == 8
+    assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && s[KICKER + 18] == RED_ID
     start_pair(mut s, 1, VEIN)
     incoming(mut s)
     advance_pair(mut s, 2, 0)
@@ -74,7 +97,7 @@ test "pair outcomes freeze on one tick without awarding campaign points" {
         start_pair(mut s, 10, CLOT)
         if expected != 1 { s[FIRE + 16] = 2 }
         if expected != 2 { s[FIRE + 148] = 2 }
-        s[SOURCE + 148] = 8
+        s[SOURCE + 148] = RED_ID
         advance_pair(mut s, 10, 12)
         assert s[RESULT] == expected && s[TICK] == 1
         assert s[SCORE] == 0 && s[BANKED] == 0 && s[NEXT_ARENA] == CLOT
@@ -98,6 +121,84 @@ test "pair input validation and switching back to a solo duel" {
     assert s[YOU] == 17 && s[CPU + COOLDOWN] == 54
 }
 
+test "pair simulation preserves determinism and board invariants across all arenas" {
+    verify.simulate("pair_duel", .{ seed: 1, trials: 100 }) { mut t, mut reach =>
+        let s = fixture()
+        let replica = fixture()
+        let board = t.pick(65536).to_i32()
+        let arena = t.pick(4).to_i32()
+        start_pair(mut s, board, arena)
+        start_pair(mut replica, board, arena)
+        let _ = reach.sometimes("arena_pulse", arena == 0)
+        let _ = reach.sometimes("arena_vein", arena == VEIN)
+        let _ = reach.sometimes("arena_clot", arena == CLOT)
+        let _ = reach.sometimes("arena_systole", arena == SYSTOLE)
+        let result: verify.Check = .Pass
+        for _ in 0..48 {
+            let r = t.pick(5).to_i32()
+            let w = t.pick(5).to_i32()
+            let red = t.pick(2).to_i32() * 8
+            let white = t.pick(2).to_i32() * 8
+            let span = 1 + t.pick(15)
+            for i in 0..span {
+                let a = if i == 0 { red + r } else { r }
+                let b = if i == 0 { white + w } else { w }
+                advance_pair(mut s, a, b)
+                advance_pair(mut replica, a, b)
+            }
+            if check_pair_invariants(s, replica) is .Some(why) {
+                result = verify.Check.fail("pair_invariants", .Custom("invariant"), why)
+                break
+            }
+            let _ = reach.sometimes("red_plant", s[YOU + LAST_PLANT] > 0)
+            let _ = reach.sometimes("white_plant", s[CPU + LAST_PLANT] > 0)
+            let _ = reach.sometimes("pickup", s[YOU + CAN_KICK] > 0 || s[CPU + CAN_KICK] > 0 || s[YOU + CAPACITY] > 2 || s[CPU + CAPACITY] > 2)
+            if s[RESULT] != 0 {
+                let _ = reach.sometimes("round_end", true)
+                break
+            }
+        }
+        result
+    }.assert_ok()
+}
+
+test "mirrored pair inputs keep exact half-turn board symmetry" {
+    verify.property(.{ name: "pair_mirror", seed: 1, trials: 128 }) { mut t =>
+        let s = fixture()
+        let board = t.pick(65536).to_i32()
+        let arena = t.pick(4).to_i32()
+        start_pair(mut s, board, arena)
+        let ok = true
+        for _ in 0..40 {
+            let dir = t.pick(5).to_i32()
+            let bomb = t.pick(2).to_i32() * 8
+            let span = 1 + t.pick(12)
+            for i in 0..span {
+                let red = if i == 0 { bomb + dir } else { dir }
+                let white = mirror_cmd(red)
+                // Skip exact center-cell kick tie where alternating first-refusal intentionally breaks symmetry.
+                if s[YOU] == CENTER.to_i32() && s[CPU] == CENTER.to_i32() { break }
+                advance_pair(mut s, red, white)
+                if s[YOU] != mirror(s[CPU].to_u64()).to_i32() { ok = false }
+                if s[YOU + ALIVE] != s[CPU + ALIVE] { ok = false }
+                if s[YOU + CAPACITY] != s[CPU + CAPACITY] { ok = false }
+                if s[YOU + CAN_KICK] != s[CPU + CAN_KICK] { ok = false }
+                if s[YOU + CHARGED] != s[CPU + CHARGED] { ok = false }
+                for p in 0..CENTER {
+                    let q = mirror(p)
+                    if s[TILE + p] != s[TILE + q] || s[FUSE + p] != s[FUSE + q] || s[FIRE + p] != s[FIRE + q] {
+                        ok = false
+                    }
+                }
+                if !ok || s[RESULT] != 0 { break }
+            }
+            if !ok || s[RESULT] != 0 { break }
+        }
+        ok
+    }
+}
+
+@tag("fuzz")
 test "generated pair inputs preserve symmetry and deterministic state" (seed: u64, mut t: std.Tape) {
     let s = fixture()
     let replica = fixture()
@@ -117,20 +218,7 @@ test "generated pair inputs preserve symmetry and deterministic state" (seed: u6
             advance_pair(mut s, a, b)
             advance_pair(mut replica, a, b)
         }
-        for j in 0..2420 { assert s[j] == replica[j] }
-        for a in [YOU, CPU] {
-            assert s[TILE + foot(s, a)] == 0
-            assert s[a + MOVE_TICKS] >= 0 && s[a + MOVE_TICKS] <= 9
-            assert s[a + COOLDOWN] >= 0 && s[a + COOLDOWN] <= 11
-            let active: i32 = 0
-            for p in 0..SIZE {
-                if s[FUSE + p] > 0 {
-                    assert s[TILE + p] == 0 && (s[OWNER + p] == 8 || s[OWNER + p] == 20)
-                    if s[OWNER + p] == a.to_i32() { active += 1 }
-                } else { assert s[DIR + p] == 0 }
-            }
-            assert active <= s[a + CAPACITY]
-        }
+        assert check_pair_invariants(s, replica) is .None
         if s[RESULT] != 0 { break }
     }
 }
@@ -139,7 +227,7 @@ test "pair mirrored chain reactions lock both drops for the same six ticks" {
     let s = fixture()
     start_pair(mut s, 1, 0)
     for p in [16u64, 18, 146, 148] {
-        s[OWNER + p] = if p < 82 { 8 } else { 20 }
+        s[OWNER + p] = if p < CENTER { RED_ID } else { WHITE_ID }
         s[REACH + p] = 2
         s[FUSE + p] = if p == 16 || p == 148 { 2 } else { WICK }
     }
@@ -171,9 +259,9 @@ test "pair opposite players break the same crate pattern and get the same powers
     for _ in 0..115 { advance_pair(mut s, 0, 0) }
     assert s[RESULT] == 0 && s[SCORE] == 0
     assert s[FIRE + 19] > 0 && s[FIRE + 145] > 0
-    for p in 0..82 {
-        assert s[TILE + p] == s[TILE + 164 - p]
-        assert s[FIRE + p] == s[FIRE + 164 - p]
+    for p in 0..CENTER {
+        assert s[TILE + p] == s[TILE + mirror(p)]
+        assert s[FIRE + p] == s[FIRE + mirror(p)]
     }
 }
 

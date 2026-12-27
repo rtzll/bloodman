@@ -1,60 +1,114 @@
 namespace bloodman
 
-// Short mono impulses at 48 kHz. A rising bubble for planting, a chirp for
-// the wick, a low double thump under filtered noise for the burst, glass
-// harmonics on pickup, then a short falling note when a heart is lost.
-@export("duel_voice")
-pub fn voice(mut out: [f32], kind: i32) {
+priv const SAMPLE_RATE: f32 = 48000.0
+priv const TAU: f32 = 6.2831853
+
+@derive(Copy, Eq)
+priv enum Voice { Plant, Wick, Burst, Pickup, Hurt, Meniscus, Glass, Heartbeat, Splash }
+
+priv fn voice_kind(kind: i32) -> Voice {
+    match kind {
+        0 => .Plant,
+        1 => .Wick,
+        2 => .Burst,
+        3 => .Pickup,
+        4 => .Hurt,
+        5 => .Meniscus,
+        6 => .Glass,
+        7 => .Heartbeat,
+        _ => .Splash,
+    }
+}
+
+priv fn shape_sample(v: f32, i: u64, len: u64) -> f32 {
+    let edge = unit(i.to_f32() / 95.0) * unit((len - 1 - i).to_f32() / 800.0)
+    v * edge / (1.0 + 0.45 * v.abs())
+}
+
+// Pure-tone voices skip the noise PRNG and low-pass filter state.
+priv fn synth_pure(mut out: [f32], kind: Voice) {
+    let len = out.len()
+    let a: f32 = 0.0
+    for i in 0..len {
+        let t = i.to_f32() / SAMPLE_RATE
+        let v: f32 = match kind {
+            .Plant => {
+                a += TAU * (235.0 + 405.0 * ramp(t * 16.0)) / SAMPLE_RATE
+                (0.5 * a.sin() + 0.16 * (a * 2.0).sin()) * (-t * 27.0).exp()
+            },
+            .Pickup => {
+                let tone = 0.3 * ((TAU * t * 660.0).sin() + 0.46 * (TAU * t * 1323.0).sin()) * (-t * 9.0).exp()
+                if t > 0.064 {
+                    let u = t - 0.064
+                    tone + 0.3 * (TAU * u * 990.0).sin() * (-u * 10.0).exp()
+                } else { tone }
+            },
+            .Hurt => {
+                a += TAU * (68.0 + 350.0 * (-t * 13.0).exp()) / SAMPLE_RATE
+                (0.44 * a.sin() + 0.17 * (a * 3.0).sin()) * (-t * 10.0).exp()
+            },
+            .Glass => {
+                // Small vitreous fragments with a slightly detuned doublet.
+                let p = TAU * t * 587.33
+                let base = (0.2 * p.sin() + 0.1 * (p * 1.009).sin()) * (-t * 9.6).exp()
+                base + (0.12 * (p * 2.013).sin() + 0.07 * (p * 3.82).sin()) * (-t * 23.0).exp()
+            },
+            .Wick | .Burst | .Meniscus | .Heartbeat | .Splash => 0.0,
+        }
+        out[i] = shape_sample(v, i, len)
+    }
+}
+
+priv fn synth_noisy(mut out: [f32], kind: Voice) {
+    let len = out.len()
     let a: f32 = 0.0
     let b: f32 = 0.0
     let low: f32 = 0.0
     let bass: f32 = 0.0
-    let tau: f32 = 6.2831853
-    for i in 0..out.len() {
-        let t = i.to_f32() / 48000.0
+    for i in 0..len {
+        let t = i.to_f32() / SAMPLE_RATE
         let noise = jitter(i.to_u32()) * 2.0 - 1.0
         low += (noise - low) * 0.25
         bass += (low - bass) * 0.052
-        let v: f32 = 0.0
-        if kind == 0 {
-            a += tau * (235.0 + 405.0 * ramp(t * 16.0)) / 48000.0
-            v = (0.5 * a.sin() + 0.16 * (a * 2.0).sin()) * (-t * 27.0).exp()
-        } else if kind == 1 {
-            v = (0.23 * (tau * t * 880.0).sin() + 0.28 * low) * (-t * 64.0).exp()
-        } else if kind == 2 {
-            a += tau * (47.0 + 101.0 * (-t * 35.0).exp()) / 48000.0
-            b += tau * (95.0 + 240.0 * (-t * 22.0).exp()) / 48000.0
-            v = (0.54 * a.sin() + 0.24 * b.sin() + 1.47 * bass) * (-t * 7.9).exp()
-            v += (low - bass) * 0.77 * (-t * 14.0).exp()
-            v += 0.17 * (tau * t * 62.0).sin() * (-23.0 * (t - 0.16).abs()).exp()
-        } else if kind == 3 {
-            v = 0.3 * ((tau * t * 660.0).sin() + 0.46 * (tau * t * 1323.0).sin()) * (-t * 9.0).exp()
-            if t > 0.064 {
-                let u = t - 0.064
-                v += 0.3 * (tau * u * 990.0).sin() * (-u * 10.0).exp()
-            }
-        } else if kind == 4 {
-            a += tau * (68.0 + 350.0 * (-t * 13.0).exp()) / 48000.0
-            v = (0.44 * a.sin() + 0.17 * (a * 3.0).sin()) * (-t * 10.0).exp()
-        } else if kind == 5 {
-            // Meniscus. A shallow click and rising, rapidly damped cavity.
-            a += tau * (382.0 + 780.0 * ramp(t * 21.0)) / 48000.0
-            v = (0.32 * a.sin() + 0.12 * (a * 1.98).sin() + 0.17 * low) * (-t * 48.0).exp()
-        } else if kind == 6 {
-            // Small vitreous fragments with a slightly detuned doublet.
-            a = tau * t * 587.33
-            v = (0.2 * a.sin() + 0.1 * (a * 1.009).sin()) * (-t * 9.6).exp()
-            v += (0.12 * (a * 2.013).sin() + 0.07 * (a * 3.82).sin()) * (-t * 23.0).exp()
-        } else if kind == 7 {
-            // Damped heartbeat. The second beat is placed separately.
-            a += tau * (56.0 + 94.0 * (-t * 60.0).exp()) / 48000.0
-            v = (0.62 * a.sin() + 0.24 * (a * 1.98).sin() + 0.33 * bass) * (-t * 25.0).exp()
-        } else {
-            // Granular splash tail. The envelopes overlap, like the jets.
-            let wet = 0.28 + 0.38 * sq((t * 91.0).sin()) + 0.34 * sq((t * 164.0).sin())
-            v = (low - bass) * wet * unit(120.0 * t) * (-t * 8.6).exp()
+        let v: f32 = match kind {
+            .Wick => (0.23 * (TAU * t * 880.0).sin() + 0.28 * low) * (-t * 64.0).exp(),
+            .Burst => {
+                a += TAU * (47.0 + 101.0 * (-t * 35.0).exp()) / SAMPLE_RATE
+                b += TAU * (95.0 + 240.0 * (-t * 22.0).exp()) / SAMPLE_RATE
+                let body = (0.54 * a.sin() + 0.24 * b.sin() + 1.47 * bass) * (-t * 7.9).exp()
+                let tail = (low - bass) * 0.77 * (-t * 14.0).exp()
+                let sub = 0.17 * (TAU * t * 62.0).sin() * (-23.0 * (t - 0.16).abs()).exp()
+                body + tail + sub
+            },
+            .Meniscus => {
+                // Meniscus. A shallow click and rising, rapidly damped cavity.
+                a += TAU * (382.0 + 780.0 * ramp(t * 21.0)) / SAMPLE_RATE
+                (0.32 * a.sin() + 0.12 * (a * 1.98).sin() + 0.17 * low) * (-t * 48.0).exp()
+            },
+            .Heartbeat => {
+                // Damped heartbeat. The second beat is placed separately.
+                a += TAU * (56.0 + 94.0 * (-t * 60.0).exp()) / SAMPLE_RATE
+                (0.62 * a.sin() + 0.24 * (a * 1.98).sin() + 0.33 * bass) * (-t * 25.0).exp()
+            },
+            .Splash => {
+                // Granular splash tail. The envelopes overlap, like the jets.
+                let wet = 0.28 + 0.38 * sq((t * 91.0).sin()) + 0.34 * sq((t * 164.0).sin())
+                (low - bass) * wet * unit(120.0 * t) * (-t * 8.6).exp()
+            },
+            .Plant | .Pickup | .Hurt | .Glass => 0.0,
         }
-        let edge = unit(i.to_f32() / 95.0) * unit((out.len() - 1 - i).to_f32() / 800.0)
-        out[i] = v * edge / (1.0 + 0.45 * v.abs())
+        out[i] = shape_sample(v, i, len)
+    }
+}
+
+// Short mono impulses at 48 kHz. A rising bubble for planting, a chirp for
+// the wick, a low double thump under filtered noise for the burst, glass
+// harmonics on pickup, then a short falling note when a heart is lost.
+priv fn voice(mut out: [f32], kind: i32) {
+    if out.len() == 0 { return }
+    let v = voice_kind(kind)
+    match v {
+        .Plant | .Pickup | .Hurt | .Glass => synth_pure(mut out, v),
+        .Wick | .Burst | .Meniscus | .Heartbeat | .Splash => synth_noisy(mut out, v),
     }
 }

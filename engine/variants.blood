@@ -1,25 +1,48 @@
 namespace bloodman
 
-priv const ARENA: u64 = 5
-priv const ZONE: u64 = 2250
 priv const VEIN: i32 = 1
 priv const CLOT: i32 = 2
 priv const SYSTOLE: i32 = 3
-priv const SQUEEZE: u64 = 7
 priv const GROW: i32 = 360
 priv const DRIFT: i32 = 18
 
-@export("duel_arena")
-pub fn select_arena(mut s: [i32], arena: i32) {
-    if s[TICK] != 0 || arena < 0 || arena > SYSTOLE { return }
-    s[ARENA] = arena
+@derive(Copy, Eq)
+priv enum Arena { Pulse, Vein, Clot, Systole }
+
+priv fn arena_from_code(code: i32) -> Option<Arena> {
+    match code {
+        0 => .Some(.Pulse),
+        1 => .Some(.Vein),
+        2 => .Some(.Clot),
+        3 => .Some(.Systole),
+        _ => .None,
+    }
+}
+
+priv fn arena_code(a: Arena) -> i32 {
+    match a {
+        .Pulse => 0,
+        .Vein => VEIN,
+        .Clot => CLOT,
+        .Systole => SYSTOLE,
+    }
+}
+
+priv fn arena_of(s: [i32]) -> Arena {
+    arena_from_code(s[ARENA]) ?? .Pulse
+}
+
+priv fn select_arena(mut s: [i32], arena: i32) {
+    if s[TICK] != 0 { return }
+    let .Some(kind) = arena_from_code(arena) else { return }
+    s[ARENA] = arena_code(kind)
     for p in 0..SIZE { s[ZONE + p] = 0 }
-    if arena == VEIN {
+    if kind is .Vein {
         // Counterflow along the two approaches. Clear a crate to open
         // the passage. The banks and off-current lanes stay still.
         for p in 48..56 {
             s[ZONE + p] = 2
-            s[ZONE + 164 - p] = 4
+            s[ZONE + mirror(p)] = 4
         }
     }
 }
@@ -50,7 +73,7 @@ priv fn can_grow(s: [i32], p: u64) -> bool {
 }
 
 priv fn regrow(mut s: [i32]) {
-    if s[PULSE] != 0 || s[TICK] >= 3600 { return }
+    if s[PULSE] != 0 || s[TICK] >= OVERTIME_TICK { return }
     for p in 0..SIZE {
         if s[ZONE + p] <= 0 { continue }
         if s[ZONE + p] > 1 {

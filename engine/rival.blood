@@ -20,7 +20,7 @@ priv fn forecast(s: [i32], mut danger: [i32], extra: u64) {
                 let q = p
                 for _ in 0..reach {
                     q = step(q, d)
-                    if s[TILE + q] != 0 { break }
+                    if !(tile_at(s, q) is .Empty) { break }
                     if explode[q] > t + DELAY {
                         explode[q] = t + DELAY
                         changed = true
@@ -34,8 +34,8 @@ priv fn forecast(s: [i32], mut danger: [i32], extra: u64) {
 }
 
 priv fn distance(p: u64, q: u64) -> i32 {
-    let dx = (p % 15).to_i32() - (q % 15).to_i32()
-    let dy = (p / 15).to_i32() - (q / 15).to_i32()
+    let dx = (p % WIDTH).to_i32() - (q % WIDTH).to_i32()
+    let dy = (p / WIDTH).to_i32() - (q / WIDTH).to_i32()
     (if dx < 0 { -dx } else { dx }) + (if dy < 0 { -dy } else { dy })
 }
 
@@ -45,11 +45,11 @@ priv enum Personality { Classic, Rookie, Trickster, Hunter, Executioner }
 
 priv fn personality(s: [i32]) -> Personality {
     if replay_rules(s).classic_rival { return .Classic }
-    match s[ARENA] {
-        arena if arena == VEIN => .Trickster,
-        arena if arena == CLOT => .Hunter,
-        arena if arena == SYSTOLE => .Executioner,
-        _ => .Rookie,
+    match arena_of(s) {
+        .Pulse => .Rookie,
+        .Vein => .Trickster,
+        .Clot => .Hunter,
+        .Systole => .Executioner,
     }
 }
 
@@ -81,12 +81,14 @@ priv fn target(s: [i32], p: u64, prey: u64) -> Target {
         let q = p
         for _ in 0..range(s, CPU) {
             q = step(q, d)
-            if s[TILE + q] == 1 { break }
-            if s[TILE + q] == 2 {
-                hit = .Crate
-                break
+            match tile_at(s, q) {
+                .Wall => break,
+                .Crate => {
+                    hit = .Crate
+                    break
+                },
+                .Empty => if q == prey { return .Player },
             }
-            if q == prey { return .Player }
         }
     }
     hit
@@ -117,6 +119,23 @@ priv fn ambush(s: [i32], p: u64, prey: u64) -> bool {
     }
 }
 
+priv fn score_tile(s: [i32], p: u64, steps: i32, prey: u64, kind: Personality) -> i32 {
+    let value = -7 * distance(p, prey) - 4 * steps
+    if target(s, p, prey) is .Player { value += 26 }
+    if kind is .Rookie && distance(p, prey) <= 1 { value -= 14 }
+    if ambush(s, p, prey) { value += if kind is .Hunter { 39 } else { 29 } }
+    let item = drop_at(s, p)
+    if !(item is .None) && s[CPU + CHARGED] == 0 { value += 29 }
+    match item {
+        .Kick if s[CPU + CAN_KICK] == 0 => {
+            value += if kind is .Trickster { 69 } else { 21 }
+        },
+        .Extra if s[CPU + CAPACITY] == 2 => value += 21,
+        .None | .Power | .Kick | .Extra => {},
+    }
+    value
+}
+
 // Breadth first search of reachable cells. Never cross a flame, but allow a
 // run down a threatened corridor if there's still time to turn the corner.
 priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
@@ -140,14 +159,7 @@ priv fn route(s: [i32], danger: [i32], flee: bool) -> i32 {
         let n = depth[p]
         if danger[p] == 0 && n > 0 && margin(s, p) > 15 * n + reserve {
             if flee { return first[p] }
-            let value = 0 - 7 * distance(p, prey) - 4 * n
-            if target(s, p, prey) is .Player { value += 26 }
-            if kind is .Rookie && distance(p, prey) <= 1 { value -= 14 }
-            if kind is .Trickster && s[DROP + p] == KICK && s[CPU + CAN_KICK] == 0 { value += 48 }
-            if ambush(s, p, prey) { value += if kind is .Hunter { 39 } else { 29 } }
-            if s[DROP + p] > 0 && s[CPU + CHARGED] == 0 { value += 29 }
-            if s[DROP + p] == KICK && s[CPU + CAN_KICK] == 0 { value += 21 }
-            if s[DROP + p] == EXTRA && s[CPU + CAPACITY] == 2 { value += 21 }
+            let value = score_tile(s, p, n, prey, kind)
             if value > best {
                 best = value
                 dir = first[p]
@@ -203,6 +215,29 @@ priv fn attack(mut s: [i32], p: u64) -> bool {
     true
 }
 
+// The rival watches its own fuse from the start. Give a human opponent
+// a chance to set a trap. The rival notices hostile drops on a late
+// pulse of the wick and has to commit to each step it takes.
+priv fn mask_unnoticed(s: [i32], mut danger: [i32], kind: Personality) {
+    let reaction: i32 = match kind {
+        .Classic => 0,
+        .Rookie => -9,
+        .Trickster => 4,
+        .Hunter => 8,
+        .Executioner => 23,
+    }
+    for q in 0..SIZE {
+        if s[FUSE + q] == 0 || s[OWNER + q] != RED_ID { continue }
+        let notice = 16 + (s[SEED] + q.to_i32() * 19) % 24 + reaction
+        let t = s[FUSE + q]
+        if t > notice {
+            for j in 0..SIZE {
+                if danger[j] == t { danger[j] = 0 }
+            }
+        }
+    }
+}
+
 priv fn think(mut s: [i32]) {
     let p = s[CPU].to_u64()
     let danger = [0i32; 165]
@@ -221,26 +256,7 @@ priv fn think(mut s: [i32]) {
             if attack(mut s, p) { return }
         }
     }
-    // The rival watches its own fuse from the start. Give a human opponent
-    // a chance to set a trap. The rival notices hostile drops on a late
-    // pulse of the wick and has to commit to each step it takes.
-    let reaction: i32 = match kind {
-        .Classic => 0,
-        .Rookie => -9,
-        .Trickster => 4,
-        .Hunter => 8,
-        .Executioner => 23,
-    }
-    for q in 0..SIZE {
-        if s[FUSE + q] == 0 || s[OWNER + q] != YOU.to_i32() { continue }
-        let notice = 16 + (s[SEED] + q.to_i32() * 19) % 24 + reaction
-        let t = s[FUSE + q]
-        if t > notice {
-            for j in 0..SIZE {
-                if danger[j] == t { danger[j] = 0 }
-            }
-        }
-    }
+    mask_unnoticed(s, mut danger, kind)
     if danger[p] != 0 || margin(s, p) <= 105 || (kind is .Executioner && margin(s, p) <= 150) {
         let escape = route(s, danger, true)
         walk(mut s, CPU, escape)

@@ -1,0 +1,24 @@
+namespace bloodman
+
+test "all nine synth voices stay bounded, audible and zero-tapered" {
+    let wave = [0.0f32; 36000]
+    for kind: i32 in 0..9 {
+        voice(mut wave, kind)
+        let peak: f32 = 0.0
+        for i in 0..wave.len() {
+            let sample = wave[i]
+            assert sample == sample
+            let mag = sample.abs()
+            assert mag <= 1.0
+            if mag > peak { peak = mag }
+        }
+        assert peak > 0.1
+        assert wave[0] == 0.0 && wave[wave.len() - 1] == 0.0
+    }
+}
+
+test "voice safely handles empty output slices" {
+    let empty: Vec<f32> = []
+    voice(mut empty.slice_mut(0, 0), 0)
+    assert empty.len() == 0
+}

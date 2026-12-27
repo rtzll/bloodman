@@ -1,0 +1,77 @@
+namespace bloodman
+
+// Independent shortest-path check for excavation cost (mirrors test.ts).
+priv fn check_generated_board(s: [i32]) -> bool {
+    let boxes: i32 = 0
+    for y in 1..10 {
+        for x in 1..14 {
+            let p = y * WIDTH + x
+            let tile = s[TILE + p]
+            if tile != s[TILE + mirror(p)] { return false }
+            if s[DROP + p] != s[DROP + mirror(p)] { return false }
+            if p != CENTER && tile != 2 && s[DROP + p] != 0 { return false }
+            let expected_wall = (x % 2 == 0) && (y % 2 == 0)
+            if (tile == 1) != expected_wall { return false }
+            if tile == 2 {
+                boxes += 1
+                if s[TILE + p + 1] == 2 && s[TILE + p + 2] == 2 { return false }
+                if s[TILE + p + WIDTH] == 2 && s[TILE + p + WIDTH * 2] == 2 { return false }
+            }
+        }
+    }
+    if boxes != 24 && boxes != 26 && boxes != 28 { return false }
+    for p in [16u64, 17, 18, 31, 33, 46, 47, 48, 67, 81, 82, 83, 97] {
+        if !(tile_at(s, p) is .Empty) { return false }
+    }
+    if s[DROP + CENTER] != POWER { return false }
+    let seen = [false; 4]
+    for p in GATES {
+        let item = s[DROP + p]
+        if item < 0 || item > 3 || seen[item.to_u64()] { return false }
+        seen[item.to_u64()] = true
+    }
+    // Bellman-Ford / BFS up to cost 2 to independently verify reachability.
+    let cost = [255i32; 165]
+    let queue = [0u64; 500]
+    cost[16] = 0
+    queue[0] = 16
+    let head: u64 = 0
+    let tail: u64 = 1
+    while head < tail {
+        let p = queue[head]
+        head += 1
+        for d: i32 in 1..5 {
+            let q = step(p, d)
+            if tile_at(s, q) is .Wall { continue }
+            let next = cost[p] + (if is_crate(s, q) { 1 } else { 0 })
+            if next <= 2 && next < cost[q] {
+                cost[q] = next
+                queue[tail] = q
+                tail += 1
+            }
+        }
+    }
+    let free: i32 = 0
+    for y in 1..10 {
+        for x in 1..14 {
+            if cost[y * WIDTH + x] == 0 { free += 1 }
+        }
+    }
+    free >= 9 && free <= 22 && (cost[CENTER] == 1 || cost[CENTER] == 2)
+}
+
+test "generated boards satisfy symmetry, cover, prize and route invariants" {
+    verify.property(.{ name: "arena_boards", seed: 1, trials: 256 }) { mut t =>
+        let s = fixture()
+        reset(mut s, t.pick(65536).to_i32())
+        check_generated_board(s)
+    }
+}
+
+test "boundary and reserve board seeds satisfy all board invariants" {
+    let s = fixture()
+    for seed in [0i32, 1, 83, 5711, 65535] {
+        reset(mut s, seed)
+        assert check_generated_board(s)
+    }
+}

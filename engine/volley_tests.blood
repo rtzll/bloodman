@@ -10,7 +10,7 @@ priv fn incoming(mut s: [i32]) {
     s[REACH + 17] = 4
     s[DIR + 17] = 4
     s[TRAVEL + 17] = 1
-    s[OWNER + 17] = 20
+    s[OWNER + 17] = WHITE_ID
     s[LINK + 17] = 1
 }
 
@@ -20,12 +20,12 @@ test "a head-on volley doubles speed and a second return keeps the original fuse
     incoming(mut s)
     advance(mut s, 2, 0)
     assert s[YOU] == 16 && s[VOLLEY] == 17 && s[DIR + 18] == 10 && s[TRAVEL + 18] == 2
-    assert s[FUSE + 18] == 79 && s[OWNER + 18] == 20 && credit(s, 18) == BACK
+    assert s[FUSE + 18] == 79 && s[OWNER + 18] == WHITE_ID && credit(s, 18) == BACK
     for _ in 0..5 { advance(mut s, 0, 0) }
     assert s[TRAVEL + 20] == 1 && s[FUSE + 20] == 74
     advance(mut s, 0, 0)
     assert s[VOLLEY + 1] == 20 && s[VOLLEY] == 0 && s[DIR + 19] == 12
-    assert s[FUSE + 19] == 73 && s[REACH + 19] == 4 && s[OWNER + 19] == 20 && credit(s, 19) == 20
+    assert s[FUSE + 19] == 73 && s[REACH + 19] == 4 && s[OWNER + 19] == WHITE_ID && credit(s, 19) == WHITE_ID
     for _ in 0..5 { advance(mut s, 0, 0) }
     advance(mut s, 2, 0)
     assert s[FUSE + 18] == 67 && s[DIR + 18] == 10 && credit(s, 18) == BACK

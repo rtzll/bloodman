@@ -1,0 +1,55 @@
+namespace bloodman
+
+test "glyph atlas populates both red and paper ramps and guards short slices" {
+    let tiny = [7u32; 16]
+    atlas(mut tiny)
+    assert tiny[0] == 7
+    let pixels = [0u32; 102400]
+    atlas(mut pixels)
+    let red_ink: u64 = 0
+    let paper_ink: u64 = 0
+    for i in 0..(160 * 320) {
+        if (pixels[i] >> 24) > 0 { red_ink += 1 }
+    }
+    for i in (160 * 320)..(160 * 640) {
+        if (pixels[i] >> 24) > 0 { paper_ink += 1 }
+    }
+    assert red_ink > 1000 && paper_ink > 1000
+}
+
+test "figure always emits valid glyph stamps across all characters and poses" {
+    verify.property(.{ name: "figure_stamps", seed: 1, trials: 64 }) { mut t =>
+        let cells = [0u32; 3000]
+        let kind = t.pick(5).to_i32()
+        let time = t.pick(1000).to_f32() * 0.05
+        let stride = t.pick(21).to_f32() * 0.1 - 1.0
+        let blink = t.pick(11).to_f32() * 0.1
+        let gaze = t.pick(21).to_f32() * 0.1 - 1.0
+        figure(mut cells, 60, kind, time, stride, blink, gaze)
+        let inked: u64 = 0
+        let empty: u64 = 0
+        let ok = true
+        for i in 0..3000 {
+            let n = cells[i]
+            if n > MAX_STAMP { ok = false }
+            if n == 0 { empty += 1 } else { inked += 1 }
+        }
+        ok && inked > 200 && empty > 200
+    }
+}
+
+test "print_face resolves a rendered portrait and safely ignores out-of-range stamps" {
+    let tiles = [0u32; 102400]
+    let cells = [0u32; 3000]
+    let image = [0u32; 240000]
+    atlas(mut tiles)
+    figure(mut cells, 60, 0, 1.0, 0.2, 0.0, 0.5)
+    cells[0] = MAX_STAMP + 99
+    print_face(cells, tiles, mut image)
+    assert image[0] == 0
+    let lit: u64 = 0
+    for i in 0..image.len() {
+        if image[i] != 0 { lit += 1 }
+    }
+    assert lit > 5000
+}

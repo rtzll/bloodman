@@ -2,6 +2,21 @@ namespace bloodman
 
 // The 5 × 7 bitmaps and coverage calculation are from Rose (MIT).
 // The two ink ramps, figures and their moving highlights are specific to Bloodman.
+priv const ATLAS_PIXELS: u64 = 160 * 640
+priv const FACE_CELLS: u64 = 3000
+priv const FACE_PIXELS: u64 = 480 * 500
+priv const MAX_STAMP: u32 = 1280
+
+// | \ / = . : + o 0 x # 8 * % a @ O 0 # *
+priv const GLYPH_MASKS: [u64; 20] = [
+    4433514628, 1143087376, 17456826433, 32537600, 4429185024,
+    138416256, 139432064, 15621208064, 15629733422, 18593694720,
+    11105828170, 15621113390, 156718208, 3867282232, 16692328448,
+    15594085934, 15956756334, 15967711086, 11810471914, 5015321252,
+]
+
+priv const GLAZE_MARKS: [u32; 10] = [5, 7, 9, 13, 10, 14, 11, 15, 18, 17]
+
 priv fn lo(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
 priv fn hi(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
 priv fn unit(t: f32) -> f32 { lo(1.0, hi(0.0, t)) }
@@ -12,17 +27,6 @@ priv fn ramp(t: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
-priv fn glyph(index: u64) -> u64 {
-    // | \ / = . : + o 0 x # 8 * % a @ O 0 # *
-    let masks = [
-        4433514628u64, 1143087376, 17456826433, 32537600, 4429185024,
-        138416256, 139432064, 15621208064, 15629733422, 18593694720,
-        11105828170, 15621113390, 156718208, 3867282232, 16692328448,
-        15594085934, 15956756334, 15967711086, 11810471914, 5015321252
-    ]
-    masks[index]
-}
-
 priv fn channel(white: bool, k: u64, t: f32) -> u32 {
     let source = if white { [255.0f32, 251.0, 246.0] } else { [255.0f32, 9.0, 49.0] }
     let peak = if white { [255.0f32, 255.0, 255.0] } else { [255.0f32, 187.0, 175.0] }
@@ -30,15 +34,15 @@ priv fn channel(white: bool, k: u64, t: f32) -> u32 {
     (lerp(source[k], peak[k], ramp((t - 0.64) * 2.65)) * strength + 0.5).to_u32()
 }
 
-@export("duel_atlas")
-pub fn atlas(mut pixels: [u32]) {
+priv fn atlas(mut pixels: [u32]) {
+    if pixels.len() < ATLAS_PIXELS { return }
     for px in mut pixels { px = 0 }
     for line in 0..64 {
         let t = (line % 32).to_f32() / 31.0
         let paper = line >= 32
         let rgb = channel(paper, 0, t) | (channel(paper, 1, t) << 8) | (channel(paper, 2, t) << 16)
         for k in 0..20 {
-            let bits = glyph(k)
+            let bits = GLYPH_MASKS[k]
             for j in 0..7 {
                 for i in 0..5 {
                     if (bits & (1u64 << (5 * j + 4 - i))) == 0 { continue }
@@ -73,106 +77,152 @@ priv fn stamp(white: bool, t: f32, mark: u32) -> u32 {
     1 + mark + 20 * ((if white { 32u32 } else { 0u32 }) + (31.0 * unit(t) + 0.5).to_u32())
 }
 
+// Per-frame pose and character profile hoisted outside the 60 × 50 pixel loop.
+@derive(Copy)
+priv struct FigurePose {
+    white: bool,
+    lean: f32,
+    brow: f32,
+    wave: f32,
+    width: f32,
+    breath: f32,
+    wink: f32,
+    eye_height: f32,
+    eye_width: f32,
+    spec_x: f32,
+    spec_y: f32,
+}
+
+priv fn figure_pose(kind: i32, t: f32) -> FigurePose {
+    let breath = 0.021 * (t * 3.1).sin()
+    let spec_x = 0.36 + 0.1 * (t * 1.7).sin()
+    let spec_y = 0.64 + 0.045 * t.cos()
+    let wave = if kind == 2 { 0.12 * (t * 2.7).sin() } else { 0.085 * t.sin() }
+    // Player (0), Rookie (1), Trickster (2), Hunter (3) and Executioner (4).
+    match kind {
+        0 => FigurePose {
+            white: false, lean: 0.205, brow: 0.0, wave, width: 0.712,
+            breath, wink: 0.0, eye_height: 0.131, eye_width: 0.062, spec_x, spec_y,
+        },
+        1 => FigurePose {
+            white: true, lean: 0.205, brow: -0.07, wave, width: 0.712,
+            breath, wink: 0.0, eye_height: 0.131, eye_width: 0.062, spec_x, spec_y,
+        },
+        2 => FigurePose {
+            white: true, lean: 0.39, brow: -0.38, wave, width: 0.712,
+            breath, wink: 0.042, eye_height: 0.131, eye_width: 0.062, spec_x, spec_y,
+        },
+        3 => FigurePose {
+            white: true, lean: 0.205, brow: -0.88, wave, width: 0.712,
+            breath, wink: 0.0, eye_height: 0.083, eye_width: 0.112, spec_x, spec_y,
+        },
+        4 => FigurePose {
+            white: true, lean: 0.035, brow: -0.6, wave, width: 0.755,
+            breath, wink: 0.0, eye_height: 0.131, eye_width: 0.093, spec_x, spec_y,
+        },
+        _ => FigurePose {
+            white: kind != 0, lean: 0.205, brow: 0.0, wave, width: 0.712,
+            breath, wink: 0.0, eye_height: 0.131, eye_width: 0.062, spec_x, spec_y,
+        },
+    }
+}
+
 // Normalized front-facing hemisphere. Gloss travels across the cap as the
 // drop breathes. A thin rim on the dark side holds the outline in shadow.
-priv fn glaze(x: f32, y: f32, z: f32, time: f32, grain: f32, paper: bool) -> u32 {
-    let spec = sq(x + 0.36 + 0.1 * (time * 1.7).sin()) + sq(y + 0.64 + 0.045 * time.cos())
+priv fn glaze(x: f32, y: f32, z: f32, pose: FigurePose, grain: f32) -> u32 {
+    let spec = sq(x + pose.spec_x) + sq(y + pose.spec_y)
+    if spec < 0.015 { return stamp(true, 1.0, 18) }
     let rim = sq(1.0 - z)
     let diffuse = unit(0.4 * z - 0.43 * x - 0.74 * y + 0.21)
     let light = 0.145 + 0.58 * diffuse + 0.26 * rim + 0.13 * sq(z) + 0.1 * (grain - 0.5)
     let glint = unit(1.0 - spec * 8.0)
-    let marks = [5u32, 7, 9, 13, 10, 14, 11, 15, 18, 17]
     let k = lo(9.0, light * 9.4 + grain * 2.0).to_u64()
-    if spec < 0.015 { return stamp(true, 1.0, 18) }
-    stamp(paper, light + 0.29 * glint, marks[k])
+    stamp(pose.white, light + 0.29 * glint, GLAZE_MARKS[k])
 }
 
-priv fn limb(x: f32, y: f32, t: f32, grain: f32, white: bool) -> u32 {
+priv fn limb(x: f32, y: f32, pose: FigurePose, grain: f32) -> u32 {
     let d = 1.0 - x * x - y * y
     if d <= 0.0 { return 0 }
-    glaze(x, y, d.sqrt(), t, grain, white)
+    glaze(x, y, d.sqrt(), pose, grain)
+}
+
+priv fn shade_pixel(pose: FigurePose, x: f32, y: f32, g: f32, stride: f32, blink: f32, gaze: f32) -> u32 {
+    let sign: f32 = if x < 0.0 { -1.0 } else { 1.0 }
+    let cycle = stride * sign
+    let foot_y = (y - 0.764 + 0.1 * cycle) / 0.146
+    let foot_x = (x - sign * 0.302 - 0.06 - 0.115 * cycle) / 0.196
+    let pixel = limb(foot_x, foot_y, pose, g)
+    let hand = limb(
+        (x - sign * (0.714 + pose.breath) - 0.02 * cycle) / 0.147,
+        (y - 0.35 + 0.11 * cycle) / 0.178,
+        pose, g,
+    )
+    if hand != 0 { pixel = hand }
+    let v = (y - 0.094) * (1.0 + pose.breath) + pose.breath
+    let tip = ramp(-v * 1.05)
+    let u = (x + tip * (pose.lean + pose.wave + 0.07 * stride)) / (pose.width + pose.breath)
+    let fy = if v > 0.0 { v / 0.61 } else { v / 1.055 }
+    let radius = if v > 0.0 { 1.0 - fy * fy } else { sq(1.0 - fy * fy) }
+    let z2 = radius - u * u
+    if z2 <= 0.0 || fy <= -1.0 { return pixel }
+    pixel = glaze(u, fy, z2.sqrt(), pose, g)
+    let dx = x - 0.117
+    let dy = v - 0.034
+    let lens = sq(sq(dx / 0.48)) + sq(dy / 0.249)
+    if lens >= 1.0 { return pixel }
+    pixel = if lens > 0.77 {
+        stamp(pose.white, if dy < 0.0 { 0.12 } else { 0.54 }, 10)
+    } else { 0 }
+    let ex = (dx - gaze * 0.042).abs() - 0.19
+    let ey = dy - pose.brow * ex
+    let height = if dx > 0.0 { pose.eye_height - pose.wink } else { pose.eye_height }
+    let hh = lerp(height, 0.025, blink)
+    if sq(ex / pose.eye_width) + sq(sq(ey / hh)) < 1.0 {
+        pixel = stamp(!pose.white, if pose.white { 0.82 } else { 1.0 }, 18)
+    }
+    pixel
 }
 
 // One silhouette at two resolutions. Row width is 1.2 × row count to match
 // the aspect of the type. The little feet and the trailing tip swing in
 // opposition. The eye slits narrow together on a blink or a hit.
-@export("duel_figure")
-pub fn figure(mut out: [u32], cols: u32, kind: i32, t: f32, stride: f32, blink: f32, gaze: f32) {
-    let white = kind != 0
-    // Rookie, Trickster, Hunter and Executioner share a single print.
-    let lean: f32 = if kind == 2 { 0.39 } else if kind == 4 { 0.035 } else { 0.205 }
-    let brow: f32 = if kind == 1 { -0.07 } else if kind == 2 { -0.38 }
-        else if kind == 3 { -0.88 } else if kind == 4 { -0.6 } else { 0.0 }
+priv fn figure(mut out: [u32], cols: u32, kind: i32, t: f32, stride: f32, blink: f32, gaze: f32) {
     let w = cols.to_u64()
     let h = w * 5 / 6
-    let breath = 0.021 * (t * 3.1).sin()
+    if w == 0 || h == 0 || out.len() < w * h { return }
+    let pose = figure_pose(kind, t)
     for j in 0..h {
         let y = ((j.to_f32() + 0.5) / h.to_f32() - 0.5) * 2.0
+        let row = j * w
         for i in 0..w {
             let x = ((i.to_f32() + 0.5) / w.to_f32() - 0.5) * 2.0
-            let k = j * w + i
+            let k = row + i
             let g = jitter(k.to_u32() + 8)
-            let sign: f32 = if x < 0.0 { -1.0 } else { 1.0 }
-            let cycle = stride * sign
-            let foot_y = (y - 0.764 + 0.1 * cycle) / 0.146
-            let foot_x = (x - sign * 0.302 - 0.06 - 0.115 * cycle) / 0.196
-            let pixel = limb(foot_x, foot_y, t, g, white)
-            let hand = limb(
-                (x - sign * (0.714 + breath) - 0.02 * cycle) / 0.147,
-                (y - 0.35 + 0.11 * cycle) / 0.178,
-                t, g, white,
-            )
-            if hand != 0 { pixel = hand }
-            let v = (y - 0.094) * (1.0 + breath) + breath
-            let tip = ramp(-v * 1.05)
-            let wave = if kind == 2 { 0.12 * (t * 2.7).sin() } else { 0.085 * t.sin() }
-            let width: f32 = if kind == 4 { 0.755 } else { 0.712 }
-            let u = (x + tip * (lean + wave + 0.07 * stride)) / (width + breath)
-            let fy = if v > 0.0 { v / 0.61 } else { v / 1.055 }
-            let radius = if v > 0.0 { 1.0 - fy * fy } else { sq(1.0 - fy * fy) }
-            let z2 = radius - u * u
-            if z2 > 0.0 && fy > -1.0 {
-                let z = z2.sqrt()
-                pixel = glaze(u, fy, z, t, g, white)
-                let dx = x - 0.117
-                let dy = v - 0.034
-                let lens = sq(sq(dx / 0.48)) + sq(dy / 0.249)
-                if lens < 1.0 {
-                    pixel = if lens > 0.77 {
-                        stamp(white, if dy < 0.0 { 0.12 } else { 0.54 }, 10)
-                    } else { 0 }
-                    let ex = (dx - gaze * 0.042).abs() - 0.19
-                    let ey = dy - brow * ex
-                    let wink: f32 = if kind == 2 && dx > 0.0 { 0.042 } else { 0.0 }
-                    let height: f32 = if kind == 3 { 0.083 } else { 0.131 - wink }
-                    let hh = lerp(height, 0.025, blink)
-                    let ww: f32 = if kind == 3 { 0.112 } else if kind == 4 { 0.093 } else { 0.062 }
-                    if sq(ex / ww) + sq(sq(ey / hh)) < 1.0 {
-                        pixel = stamp(!white, if white { 0.82 } else { 1.0 }, 18)
-                    }
-                }
-            }
-            out[k] = pixel
+            out[k] = shade_pixel(pose, x, y, g, stride, blink, gaze)
         }
     }
 }
 
 // Resolve the whole glyph matrix in Wasm. One upload per player replaces
 // several thousand individual Canvas draw calls on large displays.
-@export("duel_print")
-pub fn print_face(cells: [u32], tiles: [u32], mut image: [u32]) {
-    for k in 0..3000 {
-        let n = cells[k]
-        let origin = (k / 60) * 4800 + (k % 60) * 8
-        if n == 0 {
-            for j in 0..10 {
-                for i in 0..8 { image[origin + j * 480 + i] = 0 }
-            }
-        } else {
-            let code = n.to_u64() - 1
-            let src = code / 20 * 1600 + (code % 20) * 8
-            for j in 0..10 {
-                for i in 0..8 { image[origin + j * 480 + i] = tiles[src + j * 160 + i] }
+priv fn print_face(cells: [u32], tiles: [u32], mut image: [u32]) {
+    if cells.len() < FACE_CELLS || tiles.len() < ATLAS_PIXELS || image.len() < FACE_PIXELS { return }
+    for row in 0..50 {
+        let cell_row = row * 60
+        let row_origin = row * 4800
+        for col in 0..60 {
+            let n = cells[cell_row + col]
+            let origin = row_origin + col * 8
+            if n == 0 || n > MAX_STAMP {
+                for j in 0..10 {
+                    for i in 0..8 { image[origin + j * 480 + i] = 0 }
+                }
+            } else {
+                let code = n.to_u64() - 1
+                let src = code / 20 * 1600 + (code % 20) * 8
+                for j in 0..10 {
+                    for i in 0..8 { image[origin + j * 480 + i] = tiles[src + j * 160 + i] }
+                }
             }
         }
     }

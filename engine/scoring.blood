@@ -1,29 +1,38 @@
 namespace bloodman
 
 // Ownership reserves a planting slot. Credit follows the last successful kick.
-priv const KICKER: u64 = 1910
-priv const ORIGIN: u64 = 2080
-priv const BACK: i32 = 9
-priv const BONUSES: u64 = 6
-priv const CHAIN_CELL: u64 = 35
-priv const LEFT_CELL: u64 = 36
-priv const LEFT_AT: u64 = 37
-priv const RETURN: i32 = 1
-priv const TRIPLE: i32 = 2
-priv const CLOSE: i32 = 4
+@derive(Copy, Eq)
+priv enum Bonus { Return, Triple, Close }
+
+priv fn bonus_mask(kind: Bonus) -> i32 {
+    match kind {
+        .Return => 1,
+        .Triple => 2,
+        .Close => 4,
+    }
+}
+
+priv fn bonus_points(kind: Bonus) -> i32 {
+    match kind {
+        .Return => 100,
+        .Triple => 75,
+        .Close => 25,
+    }
+}
 
 priv fn credit(s: [i32], p: u64) -> i32 {
     let a = s[KICKER + p]
     if a == 0 { return s[OWNER + p] }
-    if a == YOU.to_i32() && s[OWNER + p] == CPU.to_i32() { BACK } else { a }
+    if a == RED_ID && s[OWNER + p] == WHITE_ID { BACK } else { a }
 }
 
-priv fn is_mine(owner: i32) -> bool { owner == YOU.to_i32() || owner == BACK }
+priv fn is_mine(owner: i32) -> bool { owner == RED_ID || owner == BACK }
 
-priv fn bonus(mut s: [i32], kind: i32) -> bool {
-    if (s[BONUSES] & kind) != 0 { return false }
-    s[BONUSES] = s[BONUSES] | kind
-    s[SCORE] += if kind == RETURN { 100 } else if kind == TRIPLE { 75 } else { 25 }
+priv fn bonus(mut s: [i32], kind: Bonus) -> bool {
+    let bit = bonus_mask(kind)
+    if (s[BONUSES] & bit) != 0 { return false }
+    s[BONUSES] = s[BONUSES] | bit
+    s[SCORE] += bonus_points(kind)
     true
 }
 
@@ -34,7 +43,7 @@ priv fn close_call(mut s: [i32], before: u64) {
     }
     let p = s[LEFT_CELL].to_u64()
     if s[YOU + ALIVE] > 0 && p != 0 && s[TICK] - s[LEFT_AT] < 4
-        && s[FIRE + p] == FLAME && s[SOURCE + p] == CPU.to_i32() {
-        let _ = bonus(mut s, CLOSE)
+        && s[FIRE + p] == FLAME && s[SOURCE + p] == WHITE_ID {
+        let _ = bonus(mut s, .Close)
     }
 }

@@ -1,19 +1,21 @@
 namespace bloodman
 
+priv const GATES: [u64; 4] = [19, 49, 61, 63]
+
 // Fixed pillars, variable cover. Reserve a loop around each home pillar
 // and four tiles around the central prize. Each choice gets a half-turn
 // partner, including the hidden drops.
 priv fn is_reserved(p: u64) -> bool {
-    let q = if p > 82 { 164 - p } else { p }
-    (q / 15 <= 3 && q % 15 <= 3) || distance(q, 82) <= 1
+    let q = if p > CENTER { mirror(p) } else { p }
+    (q / WIDTH <= 3 && q % WIDTH <= 3) || distance(q, CENTER) <= 1
 }
 
 priv fn pair(mut s: [i32], p: u64, tile: i32) {
     s[TILE + p] = tile
-    s[TILE + 164 - p] = tile
+    s[TILE + mirror(p)] = tile
 }
 
-priv fn is_crate(s: [i32], p: u64) -> bool { s[TILE + p] == 2 }
+priv fn is_crate(s: [i32], p: u64) -> bool { tile_at(s, p) is .Crate }
 
 priv fn forms_cluster(s: [i32], p: u64) -> bool {
     for d: i32 in 1..5 {
@@ -39,14 +41,14 @@ priv fn is_playable(s: [i32]) -> bool {
             head += 1
             for d: i32 in 1..5 {
                 let q = step(p, d)
-                if visited[q] || s[TILE + q] != 0 { continue }
+                if visited[q] || !(tile_at(s, q) is .Empty) { continue }
                 queue[tail] = q
                 tail += 1
                 visited[q] = true
             }
         }
-        if layer == 0 && (tail < 9 || tail > 22 || visited[82]) { return false }
-        if visited[82] { return true }
+        if layer == 0 && (tail < 9 || tail > 22 || visited[CENTER]) { return false }
+        if visited[CENTER] { return true }
         let count = tail
         for i in 0..count {
             for d: i32 in 1..5 {
@@ -66,19 +68,18 @@ priv fn layout(mut s: [i32], salt: u32) -> bool {
     let candidates = [0u64; 82]
     let n: u64 = 0
     for p in 0..SIZE {
-        let x = p % 15
-        let y = p / 15
+        let x = p % WIDTH
+        let y = p / WIDTH
         let wall = x == 0 || x == 14 || y == 0 || y == 10 || (x % 2 == 0 && y % 2 == 0)
         s[TILE + p] = if wall { 1 } else { 0 }
-        if !wall && p < 82 && !is_reserved(p) {
+        if !wall && p < CENTER && !is_reserved(p) {
             candidates[n] = p
             n += 1
         }
     }
-    let gates = [19u64, 49, 61, 63]
     let exit = (jitter(salt) * 3.999).to_u64()
     for i in 0..4 {
-        if i != exit { pair(mut s, gates[i], 2) }
+        if i != exit { pair(mut s, GATES[i], 2) }
     }
     let count: u64 = 3
     let goal = 12 + (salt % 3).to_u64()
@@ -87,7 +88,7 @@ priv fn layout(mut s: [i32], salt: u32) -> bool {
         let p = candidates[j]
         n -= 1
         candidates[j] = candidates[n]
-        if is_crate(s, p) || p == gates[exit] || forms_cluster(s, p) { continue }
+        if is_crate(s, p) || p == GATES[exit] || forms_cluster(s, p) { continue }
         pair(mut s, p, 2)
         count += 1
     }
@@ -106,29 +107,29 @@ priv fn deck(mut s: [i32]) {
 // The three closed exits each hide a different reward. Deal them once
 // so the result never depends on which crates break first.
 priv fn prizes(mut s: [i32]) {
-    for p in 1..82 {
+    for p in 1..CENTER {
         if is_crate(s, p) && jitter(p.to_u32() * 937 + s[SEED].to_u32()) < 0.29 {
             s[DROP + p] = POWER
-            s[DROP + 164 - p] = POWER
+            s[DROP + mirror(p)] = POWER
         }
     }
     let items = [KICK, EXTRA, POWER]
     let i: u64 = 0
-    for p in [19u64, 49, 61, 63] {
+    for p in GATES {
         if !is_crate(s, p) { continue }
         s[DROP + p] = items[i]
-        s[DROP + 164 - p] = items[i]
+        s[DROP + mirror(p)] = items[i]
         i += 1
     }
-    s[DROP + 82] = POWER
+    s[DROP + CENTER] = POWER
 }
 
 // A slowly contracting perimeter only starts after the last crate breaks
 // or a full minute passes. Store each cell's deadline for both AI and ink.
 priv fn perimeter(mut s: [i32]) {
     for p in 0..SIZE {
-        let x = p % 15
-        let y = p / 15
+        let x = p % WIDTH
+        let y = p / WIDTH
         let dx = if x <= 7 { x } else { 14 - x }
         let dy = if y <= 5 { y } else { 10 - y }
         let layer = if dx < dy { dx } else { dy }
@@ -137,7 +138,7 @@ priv fn perimeter(mut s: [i32]) {
 }
 
 priv fn pulse(mut s: [i32]) {
-    if s[PULSE] == 0 && s[TICK] < 3600 {
+    if s[PULSE] == 0 && s[TICK] < OVERTIME_TICK {
         for p in 0..SIZE { if is_crate(s, p) { return } }
     }
     s[PULSE] += 1

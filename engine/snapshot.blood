@@ -1,0 +1,65 @@
+namespace bloodman
+
+// Flat 2,420-word snapshot shared directly with the browser and prediction code.
+// A 13 × 9 floor with a sentinel wall on all four sides (15 × 11 = 165 cells).
+// Layout constants mirror web/snapshot.ts and are cross-checked by test.ts.
+priv const STATE_WORDS: u64 = 2420
+priv const WIDTH: u64 = 15
+priv const SIZE: u64 = 165
+priv const CENTER: u64 = 82
+
+// Global state slots (word offsets matching Slot in web/snapshot.ts).
+priv const TICK: u64 = 0
+priv const SCORE: u64 = 1
+priv const RESULT: u64 = 2
+priv const SEED: u64 = 3
+priv const PULSE: u64 = 4
+priv const ARENA: u64 = 5
+priv const BONUSES: u64 = 6
+priv const SQUEEZE: u64 = 7
+priv const YOU: u64 = 8
+priv const CPU: u64 = 20
+priv const NEXT_ARENA: u64 = 31
+priv const BANKED: u64 = 32
+priv const VOLLEY: u64 = 33
+priv const CHAIN_CELL: u64 = 35
+priv const LEFT_CELL: u64 = 36
+priv const LEFT_AT: u64 = 37
+priv const RECORDING: u64 = 38
+priv const PAIR: u64 = 39
+
+// Actor field offsets from YOU (8) or CPU (20). The base word is the actor's cell.
+priv const PREVIOUS_CELL: u64 = 1
+priv const MOVE_TICKS: u64 = 2
+priv const ALIVE: u64 = 3
+priv const CAN_KICK: u64 = 4
+priv const FACING: u64 = 5
+priv const CHARGED: u64 = 6
+priv const COOLDOWN: u64 = 7
+priv const LAST_PLANT: u64 = 8
+priv const CAPACITY: u64 = 9
+priv const LAST_KICK: u64 = 10
+
+// Board cell plane bases (each plane spans SIZE = 165 words, padded to 170).
+priv const TILE: u64 = 40
+priv const FUSE: u64 = 210
+priv const OWNER: u64 = 380
+priv const REACH: u64 = 550
+priv const FIRE: u64 = 720
+priv const SOURCE: u64 = 890
+priv const DROP: u64 = 1060
+priv const DIR: u64 = 1230
+priv const TRAVEL: u64 = 1400
+priv const EDGE: u64 = 1570
+priv const LINK: u64 = 1740
+priv const KICKER: u64 = 1910
+priv const ORIGIN: u64 = 2080
+priv const ZONE: u64 = 2250
+
+// Actor IDs stored in OWNER / KICKER / SOURCE planes.
+priv const RED_ID: i32 = 8
+priv const WHITE_ID: i32 = 20
+priv const BACK: i32 = 9
+
+// Half-turn symmetry partner across the board center (cell 82).
+priv fn mirror(p: u64) -> u64 { 164 - p }

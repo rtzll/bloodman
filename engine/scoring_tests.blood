@@ -7,13 +7,13 @@ test "a returned rival drop is worth a knockout and a return" {
     s[CPU] = 21
     s[CPU + PREVIOUS_CELL] = 21
     s[YOU + CAN_KICK] = 1
-    s[OWNER + 17] = 20
+    s[OWNER + 17] = WHITE_ID
     s[REACH + 17] = 2
     s[FUSE + 17] = 20
     advance(mut s, 2, 0)
-    assert s[OWNER + 18] == 20 && s[KICKER + 18] == 8
+    assert s[OWNER + 18] == WHITE_ID && s[KICKER + 18] == RED_ID
     for _ in 0..18 { advance(mut s, 0, 0) }
-    assert s[RESULT] == 1 && s[SCORE] == 350 && s[BONUSES] == RETURN
+    assert s[RESULT] == 1 && s[SCORE] == 350 && s[BONUSES] == bonus_mask(.Return)
 }
 
 test "three linked drops reward the starter, even through hostile drops" {
@@ -22,14 +22,14 @@ test "three linked drops reward the starter, even through hostile drops" {
     for p in 16..20 { s[TILE + p] = 0 }
     for p in 16..19 {
         s[FUSE + p] = 100
-        s[OWNER + p] = 20
+        s[OWNER + p] = WHITE_ID
         s[REACH + p] = 1
     }
-    s[OWNER + 16] = 8
+    s[OWNER + 16] = RED_ID
     s[FUSE + 16] = 2
     for _ in 0..13 { burn(mut s) }
-    assert s[SCORE] == 75 && s[BONUSES] == TRIPLE && s[CHAIN_CELL] == 18
-    assert !bonus(mut s, TRIPLE) && s[SCORE] == 75
+    assert s[SCORE] == 75 && s[BONUSES] == bonus_mask(.Triple) && s[CHAIN_CELL] == 18
+    assert !bonus(mut s, .Triple) && s[SCORE] == 75
 }
 
 test "a close call requires leaving hostile fire within four ticks and surviving" {
@@ -38,7 +38,7 @@ test "a close call requires leaving hostile fire within four ticks and surviving
         reset(mut s, 1)
         s[FUSE + 18] = 7 + delay
         s[REACH + 18] = 2
-        s[OWNER + 18] = 20
+        s[OWNER + 18] = WHITE_ID
         s[TILE + 19] = 1
         advance(mut s, 3, 0)
         for _ in 0..12 { advance(mut s, 0, 0) }
@@ -47,18 +47,30 @@ test "a close call requires leaving hostile fire within four ticks and surviving
     }
 }
 
-test "bonuses pay once in any order" (seed: u64, mut t: std.Tape) {
-    let s = fixture()
-    let returned = false
-    let triple = false
-    let close = false
-    for _ in 0..15 {
-        let kind = [RETURN, TRIPLE, CLOSE][t.pick(3)]
-        let _ = bonus(mut s, kind)
-        if kind == RETURN { returned = true }
-        if kind == TRIPLE { triple = true }
-        if kind == CLOSE { close = true }
-        let expected: i32 = (if returned { 100 } else { 0 }) + (if triple { 75 } else { 0 })
-        assert s[SCORE] == expected + (if close { 25 } else { 0 })
+test "bonuses pay once in any order" {
+    verify.property(.{ name: "bonuses", seed: 1, trials: 200 }) { mut t =>
+        let s = fixture()
+        let returned = false
+        let triple = false
+        let close = false
+        let ok = true
+        for _ in 0..15 {
+            let kind: Bonus = match t.pick(3) {
+                0 => .Return,
+                1 => .Triple,
+                _ => .Close,
+            }
+            let _ = bonus(mut s, kind)
+            match kind {
+                .Return => returned = true,
+                .Triple => triple = true,
+                .Close => close = true,
+            }
+            let expected: i32 = (if returned { 100 } else { 0 })
+                + (if triple { 75 } else { 0 })
+                + (if close { 25 } else { 0 })
+            if s[SCORE] != expected { ok = false }
+        }
+        ok
     }
 }

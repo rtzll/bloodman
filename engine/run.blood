@@ -1,10 +1,7 @@
 namespace bloodman
 
-// SCORE is the live total. These two words are the checkpoint for the next
-// attempt, so the final score stays visible even after clearing Systole.
-priv const NEXT_ARENA: u64 = 31
-priv const BANKED: u64 = 32
-
+// SCORE is the live total. NEXT_ARENA and BANKED are the checkpoint for the
+// next attempt, so the final score stays visible even after clearing Systole.
 @derive(Copy, Eq, Hash)
 priv struct Checkpoint {
     arena: i32 = 0,
@@ -24,8 +21,8 @@ priv fn settle(mut s: [i32]) {
     s[BANKED] = next.score
 }
 
-@export("duel_start")
-pub fn start_arena(mut s: [i32], seed: i32, arena: i32, score: i32) {
+priv fn start_arena(mut s: [i32], seed: i32, arena: i32, score: i32) {
+    if s.len() < STATE_WORDS { return }
     reset(mut s, seed)
     select_arena(mut s, arena)
     s[NEXT_ARENA] = s[ARENA]

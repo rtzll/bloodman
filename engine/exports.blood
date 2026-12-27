@@ -1,0 +1,57 @@
+namespace bloodman
+
+// WebAssembly ABI boundary (1:1 mirror of web/engine.ts).
+// Plain Blood helpers live in their domain modules so internal callers,
+// verify.Sut implementations, and @budget wrappers can invoke them freely.
+
+@export("duel_reset")
+pub fn duel_reset(mut s: [i32], seed: i32) { reset(mut s, seed) }
+
+@export("duel_start")
+pub fn duel_start(mut s: [i32], seed: i32, arena: i32, score: i32) {
+    start_arena(mut s, seed, arena, score)
+}
+
+@export("duel_pair")
+pub fn duel_pair(mut s: [i32], seed: i32, arena: i32) { start_pair(mut s, seed, arena) }
+
+@export("duel_step")
+pub fn duel_step(mut s: [i32], direction: i32, bomb: i32) { advance(mut s, direction, bomb) }
+
+@export("duel_step_pair")
+pub fn duel_step_pair(mut s: [i32], red: i32, white: i32) { advance_pair(mut s, red, white) }
+
+@export("duel_growth_ticks")
+pub fn duel_growth_ticks(s: [i32]) -> i32 { growth_ticks(s) }
+
+@export("duel_steer")
+pub fn duel_steer(s: [i32], wanted: i32, forward: i32) -> i32 { steer(s, wanted, forward) }
+
+@export("duel_turn")
+pub fn duel_turn(s: [i32], seat: i32, wanted: i32, forward: i32) -> i32 {
+    turn(s, seat, wanted, forward)
+}
+
+@export("duel_warning")
+pub fn duel_warning(s: [i32], mut hit: [i32]) { blast_warning(s, mut hit) }
+
+@export("duel_voice")
+pub fn duel_voice(mut out: [f32], kind: i32) { voice(mut out, kind) }
+
+@export("duel_atlas")
+pub fn duel_atlas(mut pixels: [u32]) { atlas(mut pixels) }
+
+@export("duel_print")
+pub fn duel_print(cells: [u32], tiles: [u32], mut image: [u32]) {
+    print_face(cells, tiles, mut image)
+}
+
+@export("duel_figure")
+pub fn duel_figure(mut out: [u32], cols: u32, kind: i32, t: f32, stride: f32, blink: f32, gaze: f32) {
+    figure(mut out, cols, kind, t, stride, blink, gaze)
+}
+
+@export("duel_spray")
+pub fn duel_spray(mut out: [f32], seed: u32, prev: f32, now: f32, dx: f32, dy: f32) {
+    spray(mut out, seed, prev, now, dx, dy)
+}

@@ -3,13 +3,15 @@ namespace bloodman
 // A burst has 24 jets. The beads in one jet share a heading and speed.
 // Return a flat list of x, y, size and light level for the compositor.
 // The final sample lands exactly once, even if a frame was dropped.
-@export("duel_spray")
-pub fn spray(mut out: [f32], seed: u32, prev: f32, now: f32, dx: f32, dy: f32) {
+priv fn spray(mut out: [f32], seed: u32, prev: f32, now: f32, dx: f32, dy: f32) {
+    if out.len() < 288 { return }
     for j in 0..24 {
         let n = seed + j.to_u32() * 37
         let a = (j.to_f32() + jitter(n)) * 0.2617994
         let speed = 64.0 + 260.0 * jitter(n + 1)
         let lift = 65.0 + 250.0 * jitter(n + 2)
+        let vx = speed * a.cos() + dx * 140.0
+        let vy = speed * a.sin() + dy * 140.0
         for k in 0..3 {
             let at = (j * 3 + k) * 4
             let f = 1.0 - 0.18 * k.to_f32()
@@ -19,8 +21,8 @@ pub fn spray(mut out: [f32], seed: u32, prev: f32, now: f32, dx: f32, dy: f32) {
             let t = lo(life, now)
             let run = t * (1.0 - 0.43 * t) * f
             let size = (0.68 + jitter(n + 4) * 1.46) * f * (1.0 - 0.49 * t)
-            out[at] = (speed * a.cos() + dx * 140.0) * run
-            out[at + 1] = (speed * a.sin() + dy * 140.0) * run - lift * t * (1.0 - t / life)
+            out[at] = vx * run
+            out[at + 1] = vy * run - lift * t * (1.0 - t / life)
             out[at + 2] = if now >= life { -size } else { size }
             out[at + 3] = 0.42 + 0.58 * sq(1.0 - t / life)
         }

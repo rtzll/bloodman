@@ -14,6 +14,16 @@ priv enum Outcome { Win, Loss, Draw }
 @derive(Copy)
 priv enum RunModel { Game, SkipArena, BankLoss, AdvanceDraw, KeepFinalScore }
 
+impl verify.Named<Outcome> for RunModel {
+    fn action_name(_m: RunModel, a: Outcome) -> str {
+        match a {
+            .Win => "win",
+            .Loss => "loss",
+            .Draw => "draw",
+        }
+    }
+}
+
 impl verify.Model<RunState, Outcome> for RunModel {
     fn init(_m: RunModel, mut out: Vec<RunState>) { out.push(RunState {}) }
 
@@ -49,20 +59,69 @@ impl verify.Model<RunState, Outcome> for RunModel {
     }
 }
 
+// Drive the real [i32; 2420] engine snapshot against every reachable edge of RunModel.
+priv struct EngineRunSut {
+    board: [i32; 2420],
+    wins: i32,
+}
+
+impl verify.Sut<RunState, Outcome> for EngineRunSut {
+    fn reset(mut sut: EngineRunSut) {
+        sut.board = fixture()
+        sut.wins = 0
+        start_arena(mut sut.board, 1, 0, 0)
+    }
+
+    fn apply(mut sut: EngineRunSut, a: Outcome) fails { verify.Refused } {
+        let stage = sut.board[NEXT_ARENA]
+        let banked = sut.board[BANKED]
+        start_arena(mut sut.board, 1, stage, banked)
+        match a {
+            .Win => {
+                sut.board[FIRE + 148] = 5
+                sut.board[SOURCE + 148] = RED_ID
+                sut.wins = (sut.wins + 1) % 4
+            },
+            .Loss => {
+                sut.board[SCORE] += 10
+                sut.board[FIRE + 16] = 5
+            },
+            .Draw => {
+                sut.board[FIRE + 16] = 5
+                sut.board[FIRE + 148] = 5
+                sut.board[SOURCE + 148] = RED_ID
+            },
+        }
+        advance(mut sut.board, 0, 0)
+    }
+
+    fn observe(sut: EngineRunSut) -> RunState {
+        RunState {
+            checkpoint: Checkpoint { arena: sut.board[NEXT_ARENA], score: sut.board[BANKED] },
+            wins: sut.wins,
+        }
+    }
+}
+
 priv fn explore_run(model: RunModel) -> verify.Proof<Outcome> {
     let spec = verify.spec<RunModel, RunState, Outcome>(model)
     spec.try_explore(.{ name: "bloodman" }).verdict
 }
 
 test "one win advances one arena and retries preserve the checkpoint" {
-    explore_run(.Game).assert_proved()
+    let spec = verify.spec<RunModel, RunState, Outcome>(.Game)
+    let space = spec.explore(.{ name: "bloodman" })
+    let sut = EngineRunSut { board: fixture(), wins: 0 }
+    spec.conform(space, mut sut, .{ name: "bloodman_run_sut" })
 }
 
 test "the run model catches broken advancement, retry and finale rules" {
-    verify.breaks("skip", explore_run(.SkipArena), op: .Some("arena")).assert_caught()
-    verify.breaks("loss", explore_run(.BankLoss), op: .Some("score")).assert_caught()
-    verify.breaks("draw", explore_run(.AdvanceDraw), op: .Some("arena")).assert_caught()
-    verify.breaks("finale", explore_run(.KeepFinalScore), op: .Some("score")).assert_caught()
+    verify.assert_all_break([
+        verify.breaks("skip", explore_run(.SkipArena), op: .Some("arena")),
+        verify.breaks("loss", explore_run(.BankLoss), op: .Some("score")),
+        verify.breaks("draw", explore_run(.AdvanceDraw), op: .Some("arena")),
+        verify.breaks("finale", explore_run(.KeepFinalScore), op: .Some("score")),
+    ])
 }
 
 test "only cleared arenas carry points and the fourth win completes the run" {
@@ -79,7 +138,7 @@ test "only cleared arenas carry points and the fourth win completes the run" {
             if result != 1 { s[FIRE + 16] = 5 }
             if result != 2 {
                 s[FIRE + 148] = 5
-                s[SOURCE + 148] = 8
+                s[SOURCE + 148] = RED_ID
             }
             advance(mut s, 0, 0)
             assert s[RESULT] == result

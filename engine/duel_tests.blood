@@ -115,7 +115,7 @@ test "kick slides a rival drop until cover and keeps its fuse, owner and reach" 
     reset(mut s, 1)
     s[TILE + 19] = 0
     s[FUSE + 17] = 80
-    s[OWNER + 17] = CPU.to_i32()
+    s[OWNER + 17] = WHITE_ID
     s[REACH + 17] = 4
     advance(mut s, 2, 0)
     assert s[YOU] == 16 && s[FUSE + 17] == 79
@@ -125,7 +125,7 @@ test "kick slides a rival drop until cover and keeps its fuse, owner and reach" 
     assert s[YOU + LAST_KICK] == 17 && s[YOU + CAN_KICK] == 1
     for _ in 0..8 { advance(mut s, 0, 0) }
     assert s[FUSE + 19] == 70 && s[DIR + 19] == 0 && s[TILE + 20] == 2
-    assert s[OWNER + 19] == CPU.to_i32() && s[REACH + 19] == 4
+    assert s[OWNER + 19] == WHITE_ID && s[REACH + 19] == 4
 }
 
 test "a kick cannot push a drop through a player, another drop or masonry" {
@@ -172,7 +172,7 @@ test "the rival can return a drop along an open lane" {
     s[CPU] = 19
     s[TILE + 19] = 0
     s[FUSE + 18] = 100
-    s[OWNER + 18] = YOU.to_i32()
+    s[OWNER + 18] = RED_ID
     s[REACH + 18] = 2
     think(mut s)
     assert s[CPU] == 18 && s[DIR + 17] == 4 && s[FUSE + 17] == 100

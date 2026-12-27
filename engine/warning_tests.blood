@@ -6,7 +6,7 @@ test "warning follows the kicked drop to its landing lane without moving the rea
     for p in 16..25 { s[TILE + p] = 0 }
     s[YOU + CAN_KICK] = 1
     s[FUSE + 17] = 12
-    s[OWNER + 17] = 20
+    s[OWNER + 17] = WHITE_ID
     s[REACH + 17] = 2
     s[LINK + 17] = 1
     let hit = [0i32; 165]
@@ -14,9 +14,9 @@ test "warning follows the kicked drop to its landing lane without moving the rea
     assert hit[16] == 11 && hit[22] == 0
     advance_pair(mut s, 2, 0)
     let before = fixture()
-    for i in 0..2420 { before[i] = s[i] }
+    for i in 0..STATE_WORDS { before[i] = s[i] }
     blast_warning(s, mut hit)
-    for i in 0..2420 { assert before[i] == s[i] }
+    for i in 0..STATE_WORDS { assert before[i] == s[i] }
     assert hit[16] == 0 && hit[22] == 10
     for _ in 0..10 { advance_pair(mut s, 0, 0) }
     for p in 0..SIZE { assert (s[FIRE + p] == FLAME) == (hit[p] == 10) }
@@ -28,7 +28,7 @@ test "warning counts chain delay, stops at cover and clears expired marks" {
     s[YOU] = 47
     s[YOU + PREVIOUS_CELL] = 47
     for p in [16u64, 18] {
-        s[OWNER + p] = 8
+        s[OWNER + p] = RED_ID
         s[FUSE + p] = WICK
         s[REACH + p] = 2
         s[LINK + p] = 1
@@ -48,4 +48,56 @@ test "warning counts chain delay, stops at cover and clears expired marks" {
     assert s[FIRE + 19] == FLAME && s[FIRE + 20] == 0
     blast_warning(s, mut hit)
     for p in 0..SIZE { assert hit[p] == 0 }
+}
+
+test "warning matches simulated fire arrival across random boards and arenas" {
+    verify.property(.{ name: "warning_diff", seed: 1, trials: 120 }) { mut t =>
+        let s = fixture()
+        let seed = t.pick(65536).to_i32()
+        let arena = t.pick(4).to_i32()
+        start_pair(mut s, seed, arena)
+        s[YOU + CAN_KICK] = t.pick(2).to_i32()
+        s[CPU + CAN_KICK] = t.pick(2).to_i32()
+        let steps = 10 + t.pick(24)
+        for _ in 0..steps {
+            let r = t.pick(5).to_i32() + t.pick(2).to_i32() * 8
+            let w = t.pick(5).to_i32() + t.pick(2).to_i32() * 8
+            for i in 0..6 {
+                advance_pair(mut s, if i == 0 { r } else { r & 7 }, if i == 0 { w } else { w & 7 })
+                if s[RESULT] != 0 { break }
+            }
+            if s[RESULT] != 0 { break }
+        }
+        // Pull one live fuse into the 18-tick warning window so forecasts are non-trivial.
+        let brought = false
+        for p in 0..SIZE {
+            if !brought && s[FUSE + p] > 19 {
+                s[FUSE + p] = 2 + t.pick(17).to_i32()
+                brought = true
+            }
+        }
+        let before = fixture()
+        for i in 0..STATE_WORDS { before[i] = s[i] }
+        let hit = [0i32; 165]
+        blast_warning(s, mut hit)
+        let ok = true
+        for i in 0..STATE_WORDS {
+            if s[i] != before[i] { ok = false }
+        }
+        let expected = [0i32; 165]
+        if s[RESULT] == 0 {
+            let sim = fixture()
+            for i in 0..STATE_WORDS { sim[i] = s[i] }
+            for tick: i32 in 1..19 {
+                world(mut sim, 0, 0)
+                for p in 0..SIZE {
+                    if expected[p] == 0 && sim[FIRE + p] == FLAME { expected[p] = tick }
+                }
+            }
+        }
+        for p in 0..SIZE {
+            if hit[p] != expected[p] { ok = false }
+        }
+        ok
+    }
 }

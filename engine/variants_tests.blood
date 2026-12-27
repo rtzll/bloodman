@@ -6,12 +6,12 @@ test "Vein carries both ways at the same speed and respects obstacles" {
     select_arena(mut s, VEIN)
     for p in 48..52 {
         s[TILE + p] = 0
-        s[TILE + 164 - p] = 0
+        s[TILE + mirror(p)] = 0
     }
     s[FUSE + 48] = 133
     s[FUSE + 116] = 133
-    s[OWNER + 48] = 8
-    s[OWNER + 116] = 20
+    s[OWNER + 48] = RED_ID
+    s[OWNER + 116] = WHITE_ID
     s[TILE + 50] = 2
     s[FUSE + 114] = 100
     s[TILE + 113] = 2
@@ -21,7 +21,7 @@ test "Vein carries both ways at the same speed and respects obstacles" {
         burn(mut s)
     }
     assert s[FUSE + 49] == 97 && s[FUSE + 115] == 97
-    assert s[OWNER + 49] == 8 && s[OWNER + 115] == 20
+    assert s[OWNER + 49] == RED_ID && s[OWNER + 115] == WHITE_ID
     assert s[FUSE + 114] == 64 && s[FUSE + 50] == 0
 }
 
@@ -42,7 +42,7 @@ test "Clot regrows only clear tiles and never pays for a second break" {
     select_arena(mut s, CLOT)
     s[DROP + 19] = 0
     for _ in 0..2 {
-        s[OWNER + 18] = 8
+        s[OWNER + 18] = RED_ID
         s[FUSE + 18] = 2
         s[REACH + 18] = 1
         burn(mut s)

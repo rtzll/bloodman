@@ -3,8 +3,8 @@ namespace bloodman
 // First tick of fresh fire on each cell over the next two walking steps.
 // Run the actual board clock with no new player commands. Unlike the CPU's
 // path search this follows moving drops, currents and delayed chain links.
-@export("duel_warning")
-pub fn blast_warning(s: [i32], mut hit: [i32]) {
+priv fn blast_warning(s: [i32], mut hit: [i32]) {
+    if s.len() < STATE_WORDS || hit.len() < SIZE { return }
     let ahead: i32 = 18
     let soon = false
     let live = false
@@ -19,7 +19,7 @@ pub fn blast_warning(s: [i32], mut hit: [i32]) {
     }
     if s[RESULT] != 0 || !live || (!soon && !burning) { return }
     let board = [0i32; 2420]
-    for i in 0..2420 { board[i] = s[i] }
+    for i in 0..STATE_WORDS { board[i] = s[i] }
     for tick in 1..(ahead + 1) {
         world(mut board, 0, 0)
         let more = false
