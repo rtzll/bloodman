@@ -68,7 +68,7 @@ npm run test:browser
 
 `npm run check:release` builds the offline page, hosted game and relay, then runs type checks, game tests and simulated network duels. It does not deploy.
 
-To change the engine, use Blood 0.0.25, LLVM and LLD 22, Node 26 and [just](https://just.systems/). Put the LLVM and LLD tools on your PATH.
+To change the engine, use Blood 0.0.28, LLVM and LLD 22, Node 26 and [just](https://just.systems/). `just build` uses Homebrew’s LLVM and LLD 22 on macOS. Elsewhere, put them on your PATH for the Wasm build.
 
 ```sh
 blood pkg fetch
@@ -88,5 +88,5 @@ For multiplayer, run `npm run check:relay` and `npm run test:online`. The [multi
 
 - [Rose](https://github.com/rtzll/rose/blob/main/pixels.blood) provided the glyph masks and coverage routine. [MIT license](assets/Rose-LICENSE.txt)
 - [Blood Chime](https://github.com/rtzll/blood-chime/blob/main/sounds/render.mjs) rendered [eight percussion samples](assets/foley.pcm) from [Anomaly’s Blood website](https://github.com/anomalyco/blood/tree/a750efa75aa87f02aeb7d52b3772e3a576e198c6/site). [MIT license](assets/Blood-sounds-LICENSE.txt)
-- OpenMono is embedded under the [SIL Open Font License](assets/OpenMono-OFL.txt). See the [Blood runtime and musl notices](THIRD_PARTY_NOTICES.txt).
+- OpenMono is embedded under the [SIL Open Font License](assets/OpenMono-OFL.txt). See the [Blood runtime, musl and FDLIBM notices](THIRD_PARTY_NOTICES.txt).
 - The online build includes [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase. [MIT license](relay/QR-LICENSE.txt)
