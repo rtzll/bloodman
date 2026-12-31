@@ -14,6 +14,21 @@ const create = (from = origin) =>
     method: 'POST',
     headers: { 'CF-Connecting-IP': '192.0.2.' + client, Origin: from, 'X-Bloodman': rules },
   })
+
+test.each(['/missing.js', '/assets/missing.png', '/duels.txt'])('returns 404 for an asset miss at %s', async (path) => {
+  expect((await exports.default.fetch(origin + path)).status).toBe(404)
+})
+
+test.each(['/duels', '/duels/', '/duels/' + 'a'.repeat(32), '/duels/unknown/path'])(
+  'checks the origin before validating the relay route at %s',
+  async (path) => {
+    const url = origin + path
+    expect((await exports.default.fetch(url)).status).toBe(403)
+    expect((await exports.default.fetch(url, { headers: { Origin: 'https://elsewhere.test' } })).status).toBe(403)
+    expect((await exports.default.fetch(url, { headers: { Origin: origin } })).status).toBe(404)
+  },
+)
+
 test('limiter failures fail closed without disclosing binding errors', async () => {
   const request = new Request(origin + '/duels', {
     method: 'POST',

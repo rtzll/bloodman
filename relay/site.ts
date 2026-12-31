@@ -45,5 +45,6 @@ buildSync({
   banner: { js: '/* QR Code Generator for JavaScript\n' + read('relay/QR-LICENSE.txt') + '*/' },
 })
 copyFileSync('docs/preview.jpg', 'dist/preview.jpg')
+copyFileSync('web/robots.txt', 'dist/robots.txt')
 copyFileSync('web/duel.wasm', 'dist/' + engineFile)
 writeFileSync('dist/index.html', page)

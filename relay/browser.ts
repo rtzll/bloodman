@@ -70,6 +70,12 @@ try {
     if (new URL(req.url()).pathname === '/qr.js') qrRequests.push(p)
   })
   if (!live) {
+    const robots = await fetch(new URL('robots.txt', url))
+    assert.equal(robots.status, 200)
+    assert.match(robots.headers.get('content-type') ?? '', /^text\/plain\b/)
+    assert.equal(await robots.text(), 'User-agent: *\nAllow: /\nDisallow: /duels\n')
+    assert.equal((await fetch(new URL('missing.js', url))).status, 404)
+
     // A failed preload must leave an actionable screen. The game must
     // not accept input before it owns an initialized Wasm instance.
     await white.route('**/*.wasm', (route) =>

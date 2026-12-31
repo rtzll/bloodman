@@ -19,7 +19,7 @@ const code = workerSource()
 await cleanBuildOutputDir(root)
 await mkdir(bundle, { recursive: true })
 await writeFile(join(bundle, 'worker.mjs'), code)
-const assets = new Set(['index.html', 'preview.jpg', engineFile, 'qr.js'])
+const assets = new Set(['index.html', 'preview.jpg', 'robots.txt', engineFile, 'qr.js'])
 await writeAssets({ root, sourceDirectory: 'dist', filter: (path) => assets.has(path) })
 await writeWorkerConfig({
   root,

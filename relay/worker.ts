@@ -42,6 +42,8 @@ const seat = (socket: WebSocket): Seat => socket.deserializeAttachment()
 function route(req: Request, env: Env, ctx: ExecutionContext) {
   return Effect.gen(function* () {
     const url = new URL(req.url)
+    // Cloudflare also sends unmatched static paths to this Worker.
+    if (url.pathname !== '/duels' && !url.pathname.startsWith('/duels/')) return deny(404)
     if (req.headers.get('Origin') !== url.origin) return deny()
     const creating = url.pathname === '/duels' && req.method === 'POST'
     const name = url.pathname.split('/')[2]
