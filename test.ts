@@ -25,6 +25,11 @@ assert(page.includes(bytes.toString('base64')))
 assert(!page.includes('.wasm"'))
 assert(!page.includes('qr.js'))
 const hosted = gamePage(true)
+// A compiler upgrade can change the Wasm hash without changing a single tick.
+// Compare both engines before marking a new build compatible in pack.ts.
+for (const build of [page, hosted])
+  assert(build.includes('const rules="9fc9774cbef5d3aa"'), 'Replay rules changed')
+assert(hosted.includes('const duelRules="d830bd88b9623e8b"'), 'Duel handshake changed')
 assert(!hosted.includes(bytes.toString('base64')))
 assert(!hosted.includes('getModuleCount'))
 assert(hosted.includes('Bloodman.startHosted(engineDownload,boot)'))
