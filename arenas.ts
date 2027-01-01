@@ -18,7 +18,8 @@ try {
       if (!!finale !== campaign || $('skip').hidden === campaign) throw Error('unexpected finale')
       for (let j = 0; j < (campaign ? 44 : 11) && mode === 'ending'; j++) {
         loop(last + 110)
-        if (campaign && j === 14 && !((finale?.image?.ink.length ?? 0) > 3000)) throw Error('missing heart print')
+        if (campaign && j === 14 && !((finale?.image?.ink.length ?? 0) > 3000))
+          throw Error('missing heart print')
         if (j === 2 && !reduce.matches) {
           for (const id of [0, 1]) {
             if (s[2] !== id + 1 && fragments[id].length < 200) throw Error('missing knockout ink')
@@ -225,7 +226,7 @@ try {
   assert.deepEqual(await finish(), ['over', 1, 2, 250, 3, 250])
   await p.dispatchEvent('#go', 'click')
   assert.deepEqual(await finish(), ['over', 1, 3, 500, 0, 0])
-  assert.match(await p.textContent('#message') ?? '', /Final arena cleared/)
+  assert.match((await p.textContent('#message')) ?? '', /Final arena cleared/)
   assert.deepEqual(await stored(), { arena: 0, score: 0 })
   for (const skip of ['Enter', 'board', 'skip', 'reduce']) {
     await p.goto(url)
@@ -286,11 +287,14 @@ try {
   await p.goto(url + '&hunter=1#watch=' + Buffer.from(JSON.stringify(hunter)).toString('base64'))
   assert.equal(await p.textContent('#start-label'), 'Watch replay')
   await p.dispatchEvent('#start', 'click')
-  assert.deepEqual(await p.evaluate(() => {
-    for (let i = 0; i < 1092 && mode === 'running'; i++) advance()
-    finishHold()
-    return [s[0], s[2], s[1]]
-  }), [1092, 2, 500])
+  assert.deepEqual(
+    await p.evaluate(() => {
+      for (let i = 0; i < 1092 && mode === 'running'; i++) advance()
+      finishHold()
+      return [s[0], s[2], s[1]]
+    }),
+    [1092, 2, 500],
+  )
   const legacy = {
     version: 1,
     rules: 'f2c716e5869f7293',

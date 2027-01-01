@@ -65,10 +65,11 @@ try {
   await white.setViewportSize({ width: 320, height: 568 })
   const engineRequests = new Map<Page, number>()
   const qrRequests: Page[] = []
-  for (const p of both) p.on('request', (req) => {
-    if (req.url().endsWith('.wasm')) engineRequests.set(p, (engineRequests.get(p) ?? 0) + 1)
-    if (new URL(req.url()).pathname === '/qr.js') qrRequests.push(p)
-  })
+  for (const p of both)
+    p.on('request', (req) => {
+      if (req.url().endsWith('.wasm')) engineRequests.set(p, (engineRequests.get(p) ?? 0) + 1)
+      if (new URL(req.url()).pathname === '/qr.js') qrRequests.push(p)
+    })
   if (!live) {
     const robots = await fetch(new URL('robots.txt', url))
     assert.equal(robots.status, 200)
@@ -104,10 +105,12 @@ try {
     await photo(white, 'paused')
     const buttons = white.locator('#panel button:visible')
     assert.deepEqual(await buttons.allTextContents(), ['Resume', 'Restart arena', 'Challenge a friend'])
-    assert(await buttons.evaluateAll((items) => {
-      const bounds = items.map((button) => button.getBoundingClientRect())
-      return bounds.every((rect, i) => !i || rect.top >= bounds[i - 1].bottom)
-    }))
+    assert(
+      await buttons.evaluateAll((items) => {
+        const bounds = items.map((button) => button.getBoundingClientRect())
+        return bounds.every((rect, i) => !i || rect.top >= bounds[i - 1].bottom)
+      }),
+    )
     const snapshot = () => white.evaluate(() => ({ state: Array.from(s), recording, clock }))
     const paused = await snapshot()
     await white.tap('#pause-challenge')
@@ -132,13 +135,17 @@ try {
   if (!live) {
     assert.equal(await white.isVisible('#qr'), false)
     assert.equal(await white.isVisible('#share'), false)
-    assert.match(await white.textContent('#invite-detail') ?? '', /on this device/)
+    assert.match((await white.textContent('#invite-detail')) ?? '', /on this device/)
     assert.equal(qrRequests.length, 0, 'solo and loopback invitations need no encoder')
     await white.tap('#cancel')
     // Simulate a LAN host without binding the test relay to the network.
-    await white.evaluate(() => { window.canScan = () => true })
+    await white.evaluate(() => {
+      window.canScan = () => true
+    })
     let release!: () => void
-    const stalled = new Promise<void>((resolve) => { release = resolve })
+    const stalled = new Promise<void>((resolve) => {
+      release = resolve
+    })
     await white.route('**/qr.js', async (route) => {
       await stalled
       await route.continue()
@@ -191,10 +198,15 @@ try {
   if (!live) {
     for (const p of both) assert.equal(engineRequests.get(p), 1, 'one engine download per page')
     assert.equal(qrRequests.length, 1)
-    await red.evaluate(() => { window.canScan = () => true })
-    await red.route('**/qr.js', (route) => route.fulfill({
-      contentType: 'text/javascript', body: 'throw new Error("Encoder unavailable")',
-    }))
+    await red.evaluate(() => {
+      window.canScan = () => true
+    })
+    await red.route('**/qr.js', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: 'throw new Error("Encoder unavailable")',
+      }),
+    )
     await red.click('#challenge')
     await red.waitForSelector('#duplicate')
     await red.click('#duplicate')
@@ -205,7 +217,9 @@ try {
     await red.unroute('**/qr.js')
     await red.reload()
     await red.waitForSelector('#challenge')
-    await red.evaluate(() => { window.canScan = () => true })
+    await red.evaluate(() => {
+      window.canScan = () => true
+    })
     console.log('Copy and Share work while QR is pending, and Copy survives encoder failure')
   }
   await photo(red, 'ready')
@@ -297,7 +311,9 @@ try {
   // Both players must exchange fresh inputs before we block the next batch.
   const photographed = await white.evaluate(() => s[0])
   await Promise.all(
-    both.map((p) => p.waitForFunction((tick) => mode === 'running' && s[0] > tick + 12, photographed, timeout)),
+    both.map((p) =>
+      p.waitForFunction((tick) => mode === 'running' && s[0] > tick + 12, photographed, timeout),
+    ),
   )
   // Simulate head-of-line blocking without closing either socket. Keep
   // packet order, including the relay's hold, until the route clears.
@@ -346,9 +362,13 @@ try {
   assert.equal(await red.evaluate(() => mode), 'running')
   console.log('Resumed both players before the stale socket finished closing')
   await white.evaluate(() => {
-    $('plant').addEventListener('pointerdown', () => {
-      window.plantTap = [mode, s[0], planting]
-    }, { once: true })
+    $('plant').addEventListener(
+      'pointerdown',
+      () => {
+        window.plantTap = [mode, s[0], planting]
+      },
+      { once: true },
+    )
   })
   await red.keyboard.down('ArrowRight')
   await white.locator('#plant').tap()
@@ -383,11 +403,7 @@ try {
   await red.click('#go')
   assert.equal(await red.textContent('#go'), 'Waiting…')
   assert(await red.isDisabled('#go'))
-  await white.waitForFunction(
-    () => $('go').textContent === 'Accept rematch',
-    null,
-    timeout,
-  )
+  await white.waitForFunction(() => $('go').textContent === 'Accept rematch', null, timeout)
   assert(await white.isEnabled('#go'))
   // Withhold both input streams until each player reaches the prediction
   // limit. Each walks one tile on tick one and red also plants a drop.
@@ -456,14 +472,15 @@ try {
     ] as const) {
       if (!loser) {
         // Both players plant at spawn on tick one, regardless of network delay.
-        for (const p of both) await p.evaluate(() => {
-          const tick = advance
-          window.advance = () => {
-            window.advance = tick
-            plant()
-            tick()
-          }
-        })
+        for (const p of both)
+          await p.evaluate(() => {
+            const tick = advance
+            window.advance = () => {
+              window.advance = tick
+              plant()
+              tick()
+            }
+          })
       }
       if (number !== 1) await red.click('#go')
       await white.getByText(number === 1 ? 'Accept series' : 'Accept rematch', { exact: true }).tap()
@@ -471,7 +488,10 @@ try {
       for (const p of both) {
         assert.equal(await p.textContent('#stage-name'), arena)
         if (number === 1) {
-          assert.deepEqual(await p.locator('.wins').evaluateAll((els) => els.map(e => e.ariaLabel)), ['0 wins', '0 wins'])
+          assert.deepEqual(await p.locator('.wins').evaluateAll((els) => els.map((e) => e.ariaLabel)), [
+            '0 wins',
+            '0 wins',
+          ])
         }
       }
       if (loser) await loser.keyboard.press('Space')
@@ -492,7 +512,8 @@ try {
         const colors = await white.evaluate(() =>
           [494, 1330].map((x) => {
             const data = board.getImageData(x - 120, 450, 240, 150).data
-            let red = 0, white = 0
+            let red = 0,
+              white = 0
             for (let i = 0; i < data.length; i += 4) {
               if (data[i] < 140) continue
               if (data[i + 1] < 120) red++

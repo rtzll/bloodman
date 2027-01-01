@@ -30,7 +30,8 @@ function lanAddress() {
     .flat()
     .filter(
       (ip) =>
-        ip && ip.family === 'IPv4' &&
+        ip &&
+        ip.family === 'IPv4' &&
         !ip.internal &&
         /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(ip.address),
     )

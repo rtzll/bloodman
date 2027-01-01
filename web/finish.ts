@@ -7,8 +7,16 @@ function inkTick() {
   return s[Slot.TICK] + max(0, sinceHit() - 0.1) * 60
 }
 interface Fragment {
-  x: number; y: number; dx: number; dy: number; glyph: number; paper: boolean
-  shade: number; start: number; life: number; height: number
+  x: number
+  y: number
+  dx: number
+  dy: number
+  glyph: number
+  paper: boolean
+  shade: number
+  start: number
+  life: number
+  height: number
 }
 const fragments: Fragment[][] = [[], []]
 function shatter(id: number) {

@@ -88,7 +88,7 @@ export function decodeMatch(text: unknown, rules: string): Round[] | null {
   const legacy = match.rules === 'f2c716e5869f7293'
   const rounds: Round[] = []
   for (const r of match.rounds) {
-    const startScore = legacy ? rounds.at(-1)?.score ?? 0 : r.startScore
+    const startScore = legacy ? (rounds.at(-1)?.score ?? 0) : r.startScore
     if (startScore === undefined || startScore > r.score || r.arena !== match.rounds[0].arena) return null
     if (
       r.pair &&

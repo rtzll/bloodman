@@ -16,6 +16,8 @@ export interface Engine extends WebAssembly.Exports {
   duel_voice(...args: [...Slice, kind: number]): void
   duel_atlas(...args: Slice): void
   duel_print(...args: [...Slice, ...Slice, ...Slice]): void
-  duel_figure(...args: [...Slice, cols: number, kind: number, time: number, stride: number, blink: number, gaze: number]): void
+  duel_figure(
+    ...args: [...Slice, cols: number, kind: number, time: number, stride: number, blink: number, gaze: number]
+  ): void
   duel_spray(...args: [...Slice, seed: number, prev: number, now: number, dx: number, dy: number]): void
 }

@@ -103,7 +103,9 @@ function installDuel() {
     let phase: Phase = 'playing'
     let disposed = false
     let timeline: InstanceType<typeof PairTimeline>
-    let round = 0, sent = 0, stalledAt = 0
+    let round = 0,
+      sent = 0,
+      stalledAt = 0
     const canRematch = () => phase === 'confirmed' || phase === 'offered'
     const seat = Number(isGuest)
     const series = new DuelSeries()
@@ -223,7 +225,7 @@ function installDuel() {
               waiting.hidden = false
             }
           }
-          transmit('sync', a, a === round ? timeline?.tick ?? 0 : 0)
+          transmit('sync', a, a === round ? (timeline?.tick ?? 0) : 0)
           return
         }
         if (d) transmit('echo', a, 0)

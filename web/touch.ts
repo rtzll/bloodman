@@ -3,7 +3,14 @@
 const pad = $('pad')
 const grip = $('grip')
 const arrows = [...pad.querySelectorAll('button')]
-let stick: { id: number; x: number; y: number; size: number; intent: InstanceType<typeof StickIntent>; direction: number } | null = null
+let stick: {
+  id: number
+  x: number
+  y: number
+  size: number
+  intent: InstanceType<typeof StickIntent>
+  direction: number
+} | null = null
 
 function steerStick(direction: number) {
   if (!stick || stick.direction === direction) return

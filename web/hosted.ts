@@ -6,7 +6,10 @@ const qrUrl = './qr.js'
 export const loadQR = Effect.tryPromise({
   try: (): Promise<typeof import('./qr.ts')> => import(qrUrl),
   catch: (cause) => ({ _tag: 'QrUnavailable', cause }) as const,
-}).pipe(Effect.timeout(10000), Effect.orElseSucceed(() => null))
+}).pipe(
+  Effect.timeout(10000),
+  Effect.orElseSucceed(() => null),
+)
 
 // Only the hosted build has an engine request. Keep a slow or failed
 // download out of the game loop and preserve the invitation on retry.

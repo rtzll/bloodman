@@ -19,7 +19,8 @@ function engine() {
   return {
     state: new Int32Array(w.memory.buffer, ptr, stateWords),
     bytes: Buffer.from(w.memory.buffer, ptr, stateWords * 4),
-    reset: ({ seed, arena, startScore }: ReturnType<typeof newRound>) => w.duel_start(ptr, stateWords, seed, arena, startScore),
+    reset: ({ seed, arena, startScore }: ReturnType<typeof newRound>) =>
+      w.duel_start(ptr, stateWords, seed, arena, startScore),
     step: (d: number, b: number) => w.duel_step(ptr, stateWords, d, b),
   }
 }

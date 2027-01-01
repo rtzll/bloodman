@@ -1,7 +1,26 @@
-const keys: Record<string, number> = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4, KeyW: 1, KeyD: 2, KeyS: 3, KeyA: 4 }
+const keys: Record<string, number> = {
+  ArrowUp: 1,
+  ArrowRight: 2,
+  ArrowDown: 3,
+  ArrowLeft: 4,
+  KeyW: 1,
+  KeyD: 2,
+  KeyS: 3,
+  KeyA: 4,
+}
 const held = new Map<string | number, number>(),
   old = new Int32Array(stateWords)
-type GameMode = 'ready' | 'link' | 'intro' | 'staged' | 'running' | 'help' | 'paused' | 'ending' | 'round' | 'over'
+type GameMode =
+  | 'ready'
+  | 'link'
+  | 'intro'
+  | 'staged'
+  | 'running'
+  | 'help'
+  | 'paused'
+  | 'ending'
+  | 'round'
+  | 'over'
 let mode: GameMode = 'ready',
   previous: GameMode = 'ready',
   buffered = 0,
@@ -113,20 +132,24 @@ function change(next: GameMode) {
   $('skip').hidden = mode !== 'intro'
   if (mode === 'paused') {
     const [stage, detail] = arenas[s[Slot.ARENA]]
-    const hint = s[Slot.ARENA] === 2
-      ? 'Broken crates grow back in ' + w.duel_growth_ticks(ptr, s.length) / 60 + ' s.'
-      : detail
+    const hint =
+      s[Slot.ARENA] === 2
+        ? 'Broken crates grow back in ' + w.duel_growth_ticks(ptr, s.length) / 60 + ' s.'
+        : detail
     $('message').innerHTML = '<h2>Paused</h2>' + stage + ' · ' + hint
     $('go').textContent = 'Resume'
   }
   if ((mode === 'over' || mode === 'round') && !s[Slot.PAIR]) {
     const won = !replayInput && s[Slot.RESULT] === 1
     const complete = won && s[Slot.ARENA] === arenas.length - 1
-    const title = complete ? 'Run complete' : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[Slot.RESULT]]
+    const title = complete
+      ? 'Run complete'
+      : ['', 'You win', playerLabel(1) + ' wins', 'Draw'][s[Slot.RESULT]]
     const bonuses = s[Slot.BONUSES]
     const highlight = bonuses & 1 ? 'Return' : bonuses & 2 ? 'Chain ×3' : bonuses & 4 ? 'Close call' : ''
     const [name, detail] = arenas[checkpoint.arena]
-    const finish = practice >= 0 ? 'Final arena cleared.' : 'All four arenas cleared · ' + s[Slot.SCORE] + ' pts'
+    const finish =
+      practice >= 0 ? 'Final arena cleared.' : 'All four arenas cleared · ' + s[Slot.SCORE] + ' pts'
     const note = complete ? finish : won ? name + ' · ' + detail : ''
     $('message').innerHTML =
       '<div class="round-label">' +
@@ -151,7 +174,9 @@ function change(next: GameMode) {
       input +
       '<br>Turn a corner to dodge the blast.</p>' +
       '<p class="rules">' +
-      '<span role="img" aria-label="Double">' + pixels(icons.range) + '</span>' +
+      '<span role="img" aria-label="Double">' +
+      pixels(icons.range) +
+      '</span>' +
       ' next blast · ' +
       pixels(icons.extra) +
       ' third drop<br>' +
@@ -164,11 +189,7 @@ function change(next: GameMode) {
   else if (mode === 'over' && s[Slot.PAIR]) {
     const winner = ['', 'Red wins', 'White wins', 'Draw'][s[Slot.RESULT]]
     $('message').innerHTML =
-      '<div class="round-label">' +
-      arenas[s[Slot.ARENA]][0] +
-      ' · Replay</div><h2>' +
-      winner +
-      '</h2>'
+      '<div class="round-label">' + arenas[s[Slot.ARENA]][0] + ' · Replay</div><h2>' + winner + '</h2>'
     $('go').textContent = 'Play ' + arenas[checkpoint.arena][0]
   }
   controls()
@@ -319,7 +340,8 @@ function press(key: string | number, d: number) {
   // decides whether it is safe to carry the old heading through a turn.
   const a = controlled()
   const forward = s[a + Actor.FACING]
-  const rolling = s[a + Actor.MOVE_TICKS] && (releasedUntil >= s[Slot.TICK] || [...held.values()].includes(forward))
+  const rolling =
+    s[a + Actor.MOVE_TICKS] && (releasedUntil >= s[Slot.TICK] || [...held.values()].includes(forward))
   slideTurn = held.get(key) || (rolling ? forward : 0)
   releasedUntil = -1
   held.delete(key)
@@ -381,7 +403,9 @@ function advance() {
   if (
     replayInput &&
     (s[Slot.RESULT] || s[Slot.TICK] >= recording.ticks) &&
-    (s[Slot.RESULT] !== recording.result || s[Slot.TICK] !== recording.ticks || s[Slot.SCORE] !== recording.score)
+    (s[Slot.RESULT] !== recording.result ||
+      s[Slot.TICK] !== recording.ticks ||
+      s[Slot.SCORE] !== recording.score)
   ) {
     saved = null
     reset()
@@ -469,7 +493,12 @@ for (const [id, run] of Object.entries({
 function keyDown(e: KeyboardEvent) {
   if (friend?.dialog.open) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
-  if ((e.code === 'Space' || e.code === 'Enter') && e.target instanceof Element && e.target.closest('button,a')) return
+  if (
+    (e.code === 'Space' || e.code === 'Enter') &&
+    e.target instanceof Element &&
+    e.target.closest('button,a')
+  )
+    return
   if (
     !keys[e.code] &&
     !['Space', 'KeyM', 'KeyR', 'KeyV', 'Enter', 'Escape', 'KeyP', 'Slash'].includes(e.code)
@@ -493,7 +522,8 @@ function away() {
   clear()
   if (friend) return
   if (mode === 'running' || mode === 'intro') change('paused')
-  if (audio?.state === 'running' && audio instanceof AudioContext) void Platform.changeAudio(audio.suspend.bind(audio))
+  if (audio?.state === 'running' && audio instanceof AudioContext)
+    void Platform.changeAudio(audio.suspend.bind(audio))
 }
 $('plant').onpointerdown = (e) => {
   e.preventDefault()

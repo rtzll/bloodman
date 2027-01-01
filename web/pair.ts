@@ -46,7 +46,13 @@ export class PairTimeline {
   private latency: number
   private jitter: number
 
-  constructor(seat: number, state: Int32Array, step: PairTimeline['step'], effect: PairTimeline['effect'], tracks = ['', '']) {
+  constructor(
+    seat: number,
+    state: Int32Array,
+    step: PairTimeline['step'],
+    effect: PairTimeline['effect'],
+    tracks = ['', ''],
+  ) {
     this.seat = seat
     this.state = state
     this.step = step

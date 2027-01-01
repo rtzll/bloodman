@@ -33,7 +33,8 @@ function stillFriends() {
   })
   if (finale?.audioStart != null) finale.audioStart -= age
   // Schedule from the deciding hit, even when confirmation takes a few frames.
-  const cue = (t: number, kind: number, pitch: number, volume: number, pan = 0) => note(kind, pan, pitch, volume, t - age)
+  const cue = (t: number, kind: number, pitch: number, volume: number, pan = 0) =>
+    note(kind, pan, pitch, volume, t - age)
   for (let i = 0; i < 6; i++)
     cue(0.69 + i * 0.12, i % 2 ? PAPER : TOOTH, 0.82 + i * 0.09, 0.74, i % 2 ? 0.46 : -0.46)
   cue(1.33, PLANT, 1.43, 0.75, -0.26)
@@ -151,7 +152,15 @@ function stillFriends() {
       for (let i = 1; i <= 14; i++) {
         const f = step(t - i * 0.015, 1.71, 2.21)
         if (f > 0 && f < 1)
-          char(board, 766 + 282 * f, 618 - arc(f) * 209 + 21 * sin(i), i % 3 ? 6 : 12, 1 - i / 15, !!(i % 2), 1.9)
+          char(
+            board,
+            766 + 282 * f,
+            618 - arc(f) * 209 + 21 * sin(i),
+            i % 3 ? 6 : 12,
+            1 - i / 15,
+            !!(i % 2),
+            1.9,
+          )
       }
     }
     if (back > 0 && back < 1) {

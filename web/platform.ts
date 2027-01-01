@@ -30,7 +30,7 @@ const checkpoint = Schema.decodeUnknownResult(
 export function progress() {
   const saved = Result.getOrNull(checkpoint(load('bloodmanArena')))
   // The original save format only contained the arena number.
-  return typeof saved === 'number' ? { arena: saved, score: 0 } : saved ?? { arena: 0, score: 0 }
+  return typeof saved === 'number' ? { arena: saved, score: 0 } : (saved ?? { arena: 0, score: 0 })
 }
 
 export function link(fragment: string) {

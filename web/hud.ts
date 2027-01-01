@@ -232,12 +232,20 @@ function supply(previous?: Int32Array) {
     drop.classList.toggle('empty', i >= count)
     if (i >= count || !previous) for (const animation of drop.getAnimations()) animation.cancel()
     if (i < count - returned || i >= count || reduce.matches) continue
-    drop.animate([
-      { clipPath: 'inset(100% 0 0)', easing: 'steps(6)' },
-      { clipPath: 'inset(0)', offset: 0.32 },
-      { color: '#fff9ef', filter: 'drop-shadow(0 0 6px currentColor)', transform: 'scale(1.24)', offset: 0.42 },
-      { filter: 'drop-shadow(0 0 0 transparent)', transform: 'scale(1)' },
-    ], 440)
+    drop.animate(
+      [
+        { clipPath: 'inset(100% 0 0)', easing: 'steps(6)' },
+        { clipPath: 'inset(0)', offset: 0.32 },
+        {
+          color: '#fff9ef',
+          filter: 'drop-shadow(0 0 6px currentColor)',
+          transform: 'scale(1.24)',
+          offset: 0.42,
+        },
+        { filter: 'drop-shadow(0 0 0 transparent)', transform: 'scale(1)' },
+      ],
+      440,
+    )
   }
   if (returned > 0) refillSound(count)
   $('range').textContent = s[a + Actor.CHARGED] ? '2× range' : ''

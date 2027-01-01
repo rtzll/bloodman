@@ -198,7 +198,7 @@ function gatherInk() {
 function pulseHeart(t: number) {
   if (!finale?.life) return
   const { life } = finale
-  const { still, ink } = finale.image ??= gatherInk()
+  const { still, ink } = (finale.image ??= gatherInk())
   const enter = easeInk((t - 0.4) / 0.7)
   const fold = easeInk((t - resolveAt + 0.12) / 0.46)
   const fly = easeInk((t - resolveAt - 0.27) / 0.52)

@@ -32,7 +32,7 @@ export async function gameplayFrames(page: Page, verify = true) {
           }
           if (i === hz / 3) tap(3)
           // Start 10 µs past the tick boundary to avoid floating-point ties.
-          loop(start + (i + 1) * 1000 / hz + 0.01)
+          loop(start + ((i + 1) * 1000) / hz + 0.01)
         }
         const state = Array.from(s)
         const draws = painted.length

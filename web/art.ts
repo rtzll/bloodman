@@ -1,9 +1,12 @@
 // Fixed type grid. One map cell is 16 × 12 characters. Radiance is drawn
 // underneath the ink so the white points stay legible in a chain reaction.
-type GameElement<Id> = Id extends 'board' | 'rail' | 'qr' ? HTMLCanvasElement
-  : Id extends 'invite' ? HTMLDialogElement
-  : Id extends 'go' | 'start' | 'join' ? HTMLButtonElement
-  : HTMLElement
+type GameElement<Id> = Id extends 'board' | 'rail' | 'qr'
+  ? HTMLCanvasElement
+  : Id extends 'invite'
+    ? HTMLDialogElement
+    : Id extends 'go' | 'start' | 'join'
+      ? HTMLButtonElement
+      : HTMLElement
 function $<Id extends string>(id: Id): GameElement<Id> {
   const element = document.getElementById(id)
   if (!element) throw new Error('Missing element ' + id)
@@ -45,10 +48,26 @@ function initArt(instance: WebAssembly.Instance) {
   printRail()
 }
 const {
-  YOU, CPU, TILE, FUSE, OWNER, REACH, FIRE, SOURCE, DROP, DIR, TRAVEL, EDGE, LINK,
-  ZONE, RECORDING, PULSE, SQUEEZE,
+  YOU,
+  CPU,
+  TILE,
+  FUSE,
+  OWNER,
+  REACH,
+  FIRE,
+  SOURCE,
+  DROP,
+  DIR,
+  TRAVEL,
+  EDGE,
+  LINK,
+  ZONE,
+  RECORDING,
+  PULSE,
+  SQUEEZE,
 } = Slot
-const BACK = 9, INTERVAL = 300
+const BACK = 9,
+  INTERVAL = 300
 const W = 1824,
   H = 1240,
   X = (p: number) => 144 + ((p % 15) - 1) * 128,
@@ -72,7 +91,15 @@ function layer(width: number, height: number) {
   return c.getContext('2d')!
 }
 const type = layer(160, 640)
-function char(c: CanvasRenderingContext2D, x: number, y: number, k: number, b: number, light = false, scale = 1) {
+function char(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  k: number,
+  b: number,
+  light = false,
+  scale = 1,
+) {
   c.drawImage(
     type.canvas,
     k * 8,
@@ -96,7 +123,15 @@ function haze(rgb: string) {
 const ruby = haze('255,0,32'),
   pearl = haze('255,252,239'),
   black = haze('0,0,0')
-function halo(c: CanvasRenderingContext2D, x: number, y: number, r: number, intensity: number, map = ruby, ry = r) {
+function halo(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  intensity: number,
+  map = ruby,
+  ry = r,
+) {
   c.save()
   c.globalAlpha *= clip(intensity)
   c.drawImage(map, x - r, y - ry, r * 2, ry * 2)
@@ -261,8 +296,7 @@ const portraits = [
 const restingPose = () => ({ kick: -100, aim: -100, relief: -100, danger: 0, stretch: 0, lift: 0 })
 const poses = [restingPose(), restingPose()]
 function resetPoses() {
-  for (const pose of poses)
-    Object.assign(pose, restingPose())
+  for (const pose of poses) Object.assign(pose, restingPose())
 }
 function moveDuration(a: number) {
   return a === CPU && !s[Slot.PAIR] ? 14 : 9
@@ -415,7 +449,16 @@ function actor(a: number, t: number, [cx, cy, f]: number[], overlap: number, hor
   board.drawImage(c, -73, -73, 146, 152)
   board.restore()
 }
-function ring(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, angle: number, frac = 1, paper = false) {
+function ring(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  angle: number,
+  frac = 1,
+  paper = false,
+) {
   for (let i = 0; i < 44 * frac; i++) {
     const a = angle + (i / 44) * TAU
     char(c, x + cos(a) * rx, y + sin(a) * ry, i % 11 ? 4 : 6, 0.7, paper, 1.4)
@@ -423,12 +466,17 @@ function ring(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry:
 }
 // Pickups use the very same masks as the rules and portrait indicators.
 function pickup(p: number, t: number) {
-  const x = X(p), y = Y(p) + sin(t * 3.7) * 6
-  const kind = s[DROP + p], a = controlled()
+  const x = X(p),
+    y = Y(p) + sin(t * 3.7) * 6
+  const kind = s[DROP + p],
+    a = controlled()
   // Duplicate permanent perks give this player a range boost instead.
-  const shape = kind === 2 && s[a + Actor.CAPACITY] === 2 ? icons.extra
-    : kind === 3 && !s[a + Actor.CAN_KICK] ? icons.kick
-    : icons.range
+  const shape =
+    kind === 2 && s[a + Actor.CAPACITY] === 2
+      ? icons.extra
+      : kind === 3 && !s[a + Actor.CAN_KICK]
+        ? icons.kick
+        : icons.range
   const gap = 7
   halo(board, x, y, 92, 0.78)
   shape.forEach((row, j) => {
@@ -497,7 +545,8 @@ function bead(p: number, t: number) {
 function draw(t: number) {
   characters(
     reduce.matches ? 0 : t,
-    (reduce.matches && s[Slot.TICK] % 5 === 0) || (!!s[Slot.RESULT] && !fragments[0].length && !fragments[1].length),
+    (reduce.matches && s[Slot.TICK] % 5 === 0) ||
+      (!!s[Slot.RESULT] && !fragments[0].length && !fragments[1].length),
   )
   if (finale && sinceHit() >= 0.4) return finale.draw(sinceHit())
   board.clearRect(0, 0, W, H)

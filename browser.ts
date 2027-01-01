@@ -14,8 +14,9 @@ const viewports = [
   [webkit, 844, 390, true],
   [chromium, 320, 568, true],
 ] as const
-const selected = viewports.filter(([, width, height]) =>
-  orientation === undefined || orientation === (width > height ? 'landscape' : 'portrait'),
+const selected = viewports.filter(
+  ([, width, height]) =>
+    orientation === undefined || orientation === (width > height ? 'landscape' : 'portrait'),
 )
 assert(selected.length, 'Expected portrait or landscape')
 for (const [browser, width, height, touch] of selected) {
@@ -31,9 +32,12 @@ for (const [browser, width, height, touch] of selected) {
     await p.goto(url)
     await p.waitForFunction(() => typeof mode !== 'undefined' && mode === 'ready')
     await p.evaluate(() => document.fonts.ready)
-    assert(await p.evaluate(() => Array.from(document.fonts).some(
-      (font) => font.family === 'OpenMono' && font.status === 'loaded',
-    )), 'the embedded game font must load from the offline file')
+    assert(
+      await p.evaluate(() =>
+        Array.from(document.fonts).some((font) => font.family === 'OpenMono' && font.status === 'loaded'),
+      ),
+      'the embedded game font must load from the offline file',
+    )
     const image = (label: string) => p.screenshot({ path: 'target/' + width + '-' + label + '.png' })
     const buttons = () =>
       p
@@ -51,7 +55,7 @@ for (const [browser, width, height, touch] of selected) {
     ])
     assert(dims[2] <= width && dims[3] <= height, JSON.stringify(dims))
     await p.click('#help')
-    assert.match(await p.textContent('#message') ?? '', /Win to advance/)
+    assert.match((await p.textContent('#message')) ?? '', /Win to advance/)
     await image('help')
     const inside = await p.evaluate(() => {
       const bounds = (id: string) => document.getElementById(id)!.getBoundingClientRect()
@@ -86,8 +90,10 @@ for (const [browser, width, height, touch] of selected) {
       assert.equal(await p.evaluate(() => mode), 'intro')
     }
     await step(2, 'd', 17)
-    assert(await p.evaluate(() => audio.destination instanceof GainNode && audio.destination.gain.value === 0),
-      'the test mixer must never play through speakers')
+    assert(
+      await p.evaluate(() => audio.destination instanceof GainNode && audio.destination.gain.value === 0),
+      'the test mixer must never play through speakers',
+    )
     if (touch) await p.tap('#plant')
     else await p.keyboard.press('Space')
     await step(4, 'ArrowLeft', 16)
@@ -103,7 +109,9 @@ for (const [browser, width, height, touch] of selected) {
       await p.evaluate(() => {
         const area = (id: string) => document.getElementById(id)!.getBoundingClientRect()
         const exact = (id: string) =>
-          (['left', 'right', 'top', 'bottom'] as const).every((edge) => area(id)[edge] === area('board')[edge])
+          (['left', 'right', 'top', 'bottom'] as const).every(
+            (edge) => area(id)[edge] === area('board')[edge],
+          )
         return exact('panel') && exact('rail')
       }),
       'the overlay and frame must cover the whole canvas',
@@ -134,8 +142,11 @@ for (const [browser, width, height, touch] of selected) {
             w.duel_voice(buf, samples.length, i)
             const expected = new Float32Array(w.memory.buffer, buf, samples.length)
             if (!samples.every((v, j) => v === expected[j])) return false
-          } else if (samples.length !== 4800 ||
-            !samples.every((v, j) => v === original[(i - 9) * 4800 + j] / 32768)) return false
+          } else if (
+            samples.length !== 4800 ||
+            !samples.every((v, j) => v === original[(i - 9) * 4800 + j] / 32768)
+          )
+            return false
         }
         return true
       }, originalPCM),
@@ -181,7 +192,11 @@ for (const [browser, width, height, touch] of selected) {
       assert(duration >= target && duration <= target + 0.12)
     }
     await finish()
-    assert.deepEqual(await p.evaluate(() => [s[2], saved?.length, $('go').textContent]), [2, 1, 'Retry Pulse'])
+    assert.deepEqual(await p.evaluate(() => [s[2], saved?.length, $('go').textContent]), [
+      2,
+      1,
+      'Retry Pulse',
+    ])
     assert.deepEqual(await buttons(), ['home', 'sound', 'go', 'watch'])
     await image('over')
     const original = await p.evaluate(() => [...s, best])
@@ -280,8 +295,10 @@ for (const [browser, width, height, touch] of selected) {
       const spent = document.querySelectorAll('.reserve .empty').length
       run(1, 9)
       run(0, 117)
-      const refills = Array.from(document.querySelectorAll('.reserve svg:not(.empty)'),
-        (slot) => slot.getAnimations().length)
+      const refills = Array.from(
+        document.querySelectorAll('.reserve svg:not(.empty)'),
+        (slot) => slot.getAnimations().length,
+      )
       run(1, 9)
       run(2, 27)
       run(4, 18)
@@ -406,26 +423,38 @@ for (const [browser, width, height, touch] of selected) {
 async function checkTouchLayout(p: import('playwright').Page, width: number, height: number) {
   // WebKit's emulated phones report zero safe insets. Exercise the
   // notched layout too, including a short viewport with browser bars.
-  const views = width > height
-    ? [[width, height], [568, 320], [844, 390, 59, 21]]
-    : [[width, height], [390, 664, 0, 34], [320, 510]]
+  const views =
+    width > height
+      ? [
+          [width, height],
+          [568, 320],
+          [844, 390, 59, 21],
+        ]
+      : [
+          [width, height],
+          [390, 664, 0, 34],
+          [320, 510],
+        ]
   for (const [w, h, sides = 0, bottom = 0] of views) {
     await p.setViewportSize({ width: w, height: h })
-    const layout = await p.evaluate(([sides, bottom]) => {
-      const root = document.documentElement
-      root.style.setProperty('--safe-left', sides + 'px')
-      root.style.setProperty('--safe-right', sides + 'px')
-      root.style.setProperty('--safe-bottom', bottom + 'px')
-      const bounds = [...arrows, pad, $('plant')].map((el) => el.getBoundingClientRect())
-      return {
-        left: Math.min(...bounds.map((r) => r.left)),
-        right: innerWidth - Math.max(...bounds.map((r) => r.right)),
-        bottom: innerHeight - Math.max(...bounds.map((r) => r.bottom)),
-        title: document.querySelector('h1')!.getBoundingClientRect().top,
-        overflow: root.scrollWidth > innerWidth || root.scrollHeight > innerHeight,
-        pan: getComputedStyle($('shell')).touchAction,
-      }
-    }, [sides, bottom])
+    const layout = await p.evaluate(
+      ([sides, bottom]) => {
+        const root = document.documentElement
+        root.style.setProperty('--safe-left', sides + 'px')
+        root.style.setProperty('--safe-right', sides + 'px')
+        root.style.setProperty('--safe-bottom', bottom + 'px')
+        const bounds = [...arrows, pad, $('plant')].map((el) => el.getBoundingClientRect())
+        return {
+          left: Math.min(...bounds.map((r) => r.left)),
+          right: innerWidth - Math.max(...bounds.map((r) => r.right)),
+          bottom: innerHeight - Math.max(...bounds.map((r) => r.bottom)),
+          title: document.querySelector('h1')!.getBoundingClientRect().top,
+          overflow: root.scrollWidth > innerWidth || root.scrollHeight > innerHeight,
+          pan: getComputedStyle($('shell')).touchAction,
+        }
+      },
+      [sides, bottom],
+    )
     const label = w + '×' + h + ' ' + JSON.stringify(layout)
     assert(Math.min(layout.left, layout.right) >= Math.max(24, sides), label)
     assert(layout.bottom >= Math.max(24, bottom), label)
@@ -434,7 +463,11 @@ async function checkTouchLayout(p: import('playwright').Page, width: number, hei
   }
 }
 
-async function checkStick(p: import("playwright").Page, image: (label: string) => Promise<Buffer>, testMultiTouch: boolean) {
+async function checkStick(
+  p: import('playwright').Page,
+  image: (label: string) => Promise<Buffer>,
+  testMultiTouch: boolean,
+) {
   await p.evaluate(() => {
     reset()
     change('running')
@@ -477,7 +510,10 @@ async function checkStick(p: import("playwright").Page, image: (label: string) =
   // Two touch points through Chromium's input pipeline. A second
   // finger can plant while the first one moves, then cancellation stops it.
   const input = await p.context().newCDPSession(p)
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', ...touchPoints: {id: number; x: number; y: number}[]) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchCancel',
+    ...touchPoints: { id: number; x: number; y: number }[]
+  ) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
   const button = await p.locator('#plant').boundingBox()
   assert(button)
   const thumb = { id: 1, x: x + 24, y }

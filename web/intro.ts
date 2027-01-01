@@ -64,15 +64,7 @@ function printStamp() {
   c.fill(path)
   c.clip(path)
   for (let i = 0; i < 600; i++)
-    char(
-      c,
-      ((i % 40) - 20) * 10,
-      (floor(i / 40) - 7) * 12,
-      i % 3 ? 15 : 10,
-      0.6 + noise(i) * 0.4,
-      true,
-      1.3,
-    )
+    char(c, ((i % 40) - 20) * 10, (floor(i / 40) - 7) * 12, i % 3 ? 15 : 10, 0.6 + noise(i) * 0.4, true, 1.3)
   return c.canvas
 }
 function printBand(id: number) {

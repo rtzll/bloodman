@@ -19,7 +19,11 @@ const TOOTH = 9,
   BRUSH = 16
 const stains = new Uint8Array(165),
   walks = new Int32Array(2)
-let audio: AudioContext | OfflineAudioContext, master: GainNode, send: GainNode, wash: BiquadFilterNode, room: GainNode & { tone: BiquadFilterNode }
+let audio: AudioContext | OfflineAudioContext,
+  master: GainNode,
+  send: GainNode,
+  wash: BiquadFilterNode,
+  room: GainNode & { tone: BiquadFilterNode }
 // Offline captures advance this same clock before rendering the buffer.
 let mixOffset = 0
 const mixTime = () => audio.currentTime + mixOffset

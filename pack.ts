@@ -9,7 +9,10 @@ const compatible = ['22231af61592b310', '07d92999a0dd0f86', '332751ebcd420aca', 
 const rules = compatible.includes(build) ? '9fc9774cbef5d3aa' : build
 // Series scoring determines the next arena. Keep older duel clients out
 // of the same room without invalidating single-round replay links.
-const duelRules = createHash('sha256').update(rules + ':best-of-five').digest('hex').slice(0, 16)
+const duelRules = createHash('sha256')
+  .update(rules + ':best-of-five')
+  .digest('hex')
+  .slice(0, 16)
 const read = (f: string) => file(f, 'utf8')
 const data = (f: string) => file(f).toString('base64')
 
@@ -97,7 +100,8 @@ export function gamePage(online = false) {
         online
           ? 'Bloodman.startHosted(engineDownload,boot);'
           : 'boot(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob("' +
-            data('web/duel.wasm') + '"),c=>c.charCodeAt(0)))));',
+            data('web/duel.wasm') +
+            '"),c=>c.charCodeAt(0)))));',
       ].join('\n'),
     )
 }

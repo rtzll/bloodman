@@ -37,7 +37,8 @@ for (const [build, file] of Object.entries(files)) {
       parts.push(wasm)
     }
     sizes.push({
-      build, version,
+      build,
+      version,
       bytes: parts.reduce((n, part) => n + part.length, 0),
       gzip: parts.reduce((n, part) => n + gzipSync(part, { level: 9 }).length, 0),
     })
