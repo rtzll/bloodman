@@ -45,16 +45,12 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --prefer-offline
-      - run: npm run check:release -- 256
+      - run: npm run build
       - name: Check that the offline page matches the shipped Wasm and browser sources
         run: git diff --exit-code -- index.html
-      - run: npm run check:relay
+      - name: Check formatting, lint, types, game, duels, replays and relay
+        run: npm run check
       - run: npm run check:prebuilt
-      - name: Replay 32 duels in each arena
-        run: |
-          for arena in 0 1 2 3; do
-            node simulate.ts 32 "$arena"
-          done
 
   browsers:
     name: Browser / ${{ matrix.suite }}
