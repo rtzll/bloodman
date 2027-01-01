@@ -1,7 +1,29 @@
 default:
     @just --list
 
+setup:
+    npm ci
+    blood pkg fetch
+    npm run setup:browsers
+
+run:
+    npm run dev
+
+# Build both pages and the relay using the checked-in Wasm.
 build:
+    npm run build
+
+dry-run:
+    npm run check:package
+
+fmt:
+    npm run fmt
+
+lint:
+    npm run lint
+
+# Recompile the engine only when changing Blood sources.
+wasm:
     PATH="/opt/homebrew/opt/lld@22/bin:/opt/homebrew/opt/llvm@22/bin:$PATH" blood build . --target wasm32-unknown-unknown --emit cdylib --release --opt=3 -o web/duel.wasm
     chmod 644 web/duel.wasm
     node pack.ts
@@ -14,17 +36,20 @@ pack:
 font:
     uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 pyftsubset assets/openmono-kinky-400.woff2 --flavor=woff2 --output-file=assets/openmono-game.woff2 --unicodes=20-7E,B0,B7,D7,2013,2019,201C,201D,2026,2190-2193,2197,25B6
 
-test:
+test-blood:
     blood check .
     blood lint . --dead
     blood test .
     blood test . --guard --skip-tag fuzz
-    npm test
-    npm run test:duels
-    node simulate.ts 32
-    node simulate.ts 32 1
-    node simulate.ts 32 2
-    node simulate.ts 32 3
+
+test: test-blood
+    npm run test:web
+
+check: test-blood
+    npm run check
+
+stress seed="42":
+    PBT_SEED={{quote(seed)}} npm run stress
 
 network seeds="8":
     node network-test.ts {{seeds}}
