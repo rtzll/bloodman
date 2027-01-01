@@ -26,13 +26,16 @@
     "@cloudflare/vitest-plugin": "1.13.0",
     "@cloudflare/workers-types": "5.20261217.1",
     "@types/node": "26.6.12",
-    "cf": "1.2.0",
+    "cf": "1.4.0",
     "esbuild": "0.28.2",
     "jsqr": "1.4.0",
     "miniflare": "5.20261217.1",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
     "playwright": "1.66.1",
     "qrcode-generator": "2.0.4",
-    "typescript": "5.9.3",
+    "typescript": "7.1.2",
     "vitest": "4.1.12"
   },
   "dependencies": {
