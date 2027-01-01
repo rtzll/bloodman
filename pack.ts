@@ -5,7 +5,13 @@ const build = createHash('sha256').update(file('web/duel.wasm')).digest('hex').s
 export const engineFile = 'duel-' + build + '.wasm'
 // These builds match the original simulation tick for tick. Keep replay
 // links and duel handshakes compatible. New binaries default to a new ID.
-const compatible = ['22231af61592b310', '07d92999a0dd0f86', '332751ebcd420aca', 'e3c90677d4e2dbcc']
+const compatible = [
+  '22231af61592b310',
+  '07d92999a0dd0f86',
+  '332751ebcd420aca',
+  'e3c90677d4e2dbcc',
+  'b4fc8ec1de085489',
+]
 const rules = compatible.includes(build) ? '9fc9774cbef5d3aa' : build
 // Series scoring determines the next arena. Keep older duel clients out
 // of the same room without invalidating single-round replay links.

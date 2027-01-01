@@ -59,7 +59,7 @@ The trailer follows three seeded matches against the game’s CPU. Red’s input
 
 The [WebAssembly module](web/duel.wasm) is checked in. With Node 26 alone, run `npm ci` and `npm run check:release` to build both pages and the relay, check types and run game and network tests. This works without a Blood compiler or Cloudflare account.
 
-For the full development setup, install [just](https://just.systems/), Node 26 (see [.node-version](.node-version)) and Blood 0.0.28. From the project root:
+For the full development setup, install [just](https://just.systems/), Node 26 (see [.node-version](.node-version)) and Blood 0.0.30. Native tests on ARM64 macOS and Linux require Apple Clang 17+ or upstream Clang 18+. From the project root:
 
 ```sh
 just setup       # Install locked npm and Blood dependencies, Chromium and WebKit
