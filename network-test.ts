@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { gen } from '@anomaly/tear/pbt'
+import { checkBoards, tape } from './duel-property.ts'
 import { PairTimeline, startWait } from './web/pair.ts'
 import { stateWords } from './web/replay.ts'
 
 const wasm = new WebAssembly.Module(readFileSync('web/duel.wasm'))
 const seeds = Number(process.argv[2] ?? 8)
-assert(Number.isInteger(seeds) && seeds > 0 && seeds <= 65536)
 const frame = 1000 / 60
 
 function device(seed: number) {
@@ -28,9 +29,14 @@ const profiles: [string, number[], number?, number?][] = [
   ['long haul', [20, 118], 16],
   ['blackout', [5, 25], 15, 600],
 ]
-function duel(seed: number, paths: number[], jitter = 0, outage = 0) {
-  let random = seed + 1
-  const noise = () => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0) / 2 ** 32
+function duel(
+  seed: number,
+  input: (tick: number, id: number) => number,
+  noise: () => number,
+  paths: number[],
+  jitter = 0,
+  outage = 0,
+) {
   const effects = [0, 0]
   const players = paths.map(
     (_, i) =>
@@ -47,11 +53,6 @@ function duel(seed: number, paths: number[], jitter = 0, outage = 0) {
   const sent = [0, 0]
   let corrections = 0,
     stalls = 0
-  // Keep the command tapes independent of delivery order and wall time.
-  const input = (tick: number, id: number) => {
-    const n = Math.imul((seed + 1) * 467 + id * 73 + Math.floor(tick / 9), 2654435761) >>> 0
-    return (((n >> 17) & 7) % 5) + ((tick + seed + id * 19) % 57 === 0 ? 8 : 0)
-  }
   for (let count = 0; count < 40000; count++) {
     const i = next[0] <= next[1] ? 0 : 1
     const t = next[i]
@@ -62,7 +63,7 @@ function duel(seed: number, paths: number[], jitter = 0, outage = 0) {
     const before = p.state[remoteCell]
     while (q.length && q[0].due <= t) {
       const { at, keys } = q.shift()!
-      p.receive(at, keys)
+      assert.equal(p.receive(at, keys), undefined)
     }
     if (p.state[remoteCell] !== before) corrections++
     if (players.every((player) => player.confirmed[2])) break
@@ -94,19 +95,35 @@ assert.equal(startWait(1, [10, 100]), 0)
 assert.equal(startWait(0, [2, 2000]), 100)
 assert.equal(startWait(0), 0)
 
-for (const [name, ...profile] of profiles) {
-  let corrections = 0,
-    stalls = 0,
-    skew
-  for (let seed = 0; seed < seeds; seed++) {
-    const run = duel(seed, ...profile)
-    corrections += run.corrections
-    stalls += run.stalls
-    skew = run.skew
+const totals = profiles.map(() => ({ corrections: 0, stalls: 0, skewMs: 0 }))
+// Preserve the original eight equally likely direction slots.
+const move = gen.constantFrom(0, 1, 2, 3, 4, 0, 1, 2)
+const choices = gen.record({
+  moves: tape(gen.tuple(move, move).edges(false)),
+  jitter: tape(gen.int(0, 0xffff_ffff).edges(false)),
+})
+checkBoards('network-test.ts', seeds, choices, (seed, inputs) => {
+  // Both seats and the reference read the same commands across every route,
+  // independent of arrival order, speculative steps and wall time.
+  const next = inputs.moves.reader()
+  const moves: [number, number][] = []
+  const input = (tick: number, id: number) => {
+    const group = Math.floor(tick / 9)
+    while (moves.length <= group) moves.push(next())
+    return moves[group][id] + ((tick + seed + id * 19) % 57 === 0 ? 8 : 0)
   }
-  if (name === 'blackout') assert(stalls > 0)
-  if (name === 'nearby' || name.includes('Berlin')) assert.equal(stalls, 0)
-  console.log(name, seeds, 'duels', { skewMs: skew, corrections, stalls })
+  for (const [i, [name, ...profile]] of profiles.entries()) {
+    const noise = inputs.jitter.reader()
+    const run = duel(seed, input, () => noise() / 2 ** 32, ...profile)
+    if (name === 'blackout') assert(run.stalls > 0)
+    if (name === 'nearby' || name.includes('Berlin')) assert.equal(run.stalls, 0)
+    totals[i].corrections += run.corrections
+    totals[i].stalls += run.stalls
+    totals[i].skewMs = run.skew
+  }
+})
+for (const [i, [name]] of profiles.entries()) {
+  console.log(name, seeds, 'duels', totals[i])
 }
 
 // Red is about to walk south into 84. A drop on 81 cannot reach it until

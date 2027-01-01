@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { gen } from '@anomaly/tear/pbt'
+import { checkBoards, tape } from './duel-property.ts'
 import { DuelSeries, PairTimeline } from './web/pair.ts'
 import { stateWords, encodeMatch, decodeMatch, newRound, finishRound } from './web/replay.ts'
 
@@ -91,10 +93,17 @@ const counts = [0, 0, 0, 0]
 let ticks = 0,
   stalls = 0,
   rewinds = 0
-for (let seed = 0; seed < 128; seed++) {
+const boards = Number(process.argv[2] ?? 128)
+const choices = gen.record({
+  delay: tape(gen.bool(3 / 7)),
+  move: tape(gen.int(0, 4).edges(false)),
+  plant: tape(gen.bool(1 / 31)),
+})
+checkBoards('pair-test.ts', boards, choices, (seed, inputs) => {
+  const delay = inputs.delay.reader()
+  const move = inputs.move.reader()
+  const plant = inputs.plant.reader()
   const arena = seed % 4
-  let random = seed + 1
-  const pick = (n: number) => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0) % n
   for (const device of [red, white, reference]) device.reset(seed, arena)
   const effects = [0, 0]
   const players = [red, white].map(
@@ -111,7 +120,7 @@ for (let seed = 0; seed < 128; seed++) {
       const self = players[id],
         peer = players[1 - id]
       // Force one 250 ms interruption, and jitter delivery independently.
-      const delaying = (frame >= 25 && frame < 40 && id === 0) || pick(7) < 3
+      const delaying = (frame >= 25 && frame < 40 && id === 0) || delay()
       if (!delaying && sent[id] < self.local.length) {
         const batch = self.local.slice(sent[id], sent[id] + 6)
         const earlier = peer.state[1 - id ? 8 : 20]
@@ -123,8 +132,8 @@ for (let seed = 0; seed < 128; seed++) {
         stalls++
         continue
       }
-      if (self.local.length % 9 === 0) moves[id] = pick(5)
-      self.input(moves[id] + (pick(31) === 0 ? 8 : 0))
+      if (self.local.length % 9 === 0) moves[id] = move()
+      self.input(moves[id] + (plant() ? 8 : 0))
     }
     while (reference.s[0] < Math.min(...players.map((p) => p.tick)) && !reference.s[2]) {
       const t = reference.s[0]
@@ -156,9 +165,9 @@ for (let seed = 0; seed < 128; seed++) {
   assert.equal(decodeMatch(json.replace('"pair":["', '"pair":["f'), 'pair'), null)
   counts[red.s[2]]++
   ticks += red.s[0]
-}
-assert(stalls && rewinds && counts[1] && counts[2])
-console.log('128 paired duels and replays across four arenas', {
+})
+if (boards >= 128) assert(stalls && rewinds && counts[1] && counts[2])
+console.log(boards, 'paired duels and replays', {
   ticks,
   stalls,
   rewinds,
