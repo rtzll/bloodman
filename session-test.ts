@@ -16,7 +16,7 @@ class PageVisibility extends EventTarget {
 }
 
 class Socket {
-  readyState = 1
+  readyState: WebSocket['readyState'] = 1
   onmessage: WebSocket['onmessage'] = null
   onclose: WebSocket['onclose'] = null
   sent: string[] = []
