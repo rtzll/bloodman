@@ -122,25 +122,29 @@ If a socket drops, keep the page open. The players have 15 seconds to reconnect,
 
 ### Multiplayer checks
 
-Run `npm ci` and install the two Playwright browsers as described in the [README](../README.md#build-and-test).
+Run [the full setup](../README.md#build-and-test) with `just setup`. For web checks alone, use Node 26, `npm ci` and `npm run setup:browsers`.
 
 | Command | What it checks |
 | --- | --- |
 | `npm run typecheck` | Strict TypeScript checks for browser code, development tools, Worker and tests |
 | `npm run test:session` | Virtual-clock checks and 256 generated sequences of socket changes, retries, delayed events and rematches |
 | `just network 256` | 1,536 simulated matches with ordered packet delivery, unequal paths, jitter and blackouts |
-| `just test` | Native Blood cases, offline packaging, solo replays and 128 two-player duels across all four arenas |
+| `just test` | Native Blood cases and `npm run test:web`: offline packaging, solo replays, sessions, 128 paired duels, 256 boards per network profile and local Worker tests |
+| `just check` | Native Blood checks and `npm run check`: verify TypeScript formatting, run type-aware lint, check strict types and run `npm run test:web` |
+| `just stress 42` | 2,048 session sequences, 1,024 paired duels and 1,024 boards per network profile with Tear seed 42 |
 | `just fuzz-pair 256` | Generated movement and planting for both players, matching state, legal cells and drop limits |
 | `npm run test:duels` | All 20 best-of-five winning orders with up to two draws before each point, two Wasm players checked against a reference and replay, and six network profiles |
-| `npm run check:release` | Build both pages and the relay, typecheck, run `npm test` and check duels. CI passes `-- 256` for 256 seeds per network profile. |
+| `npm run check:release` | Workers Builds command: build both pages and the relay, typecheck, run `npm test` and check duels with eight boards per network profile |
 | `npm run check:relay` | Worker types, handshakes, single-use invitations, invalid messages, expiry, disconnects, results and rematches in Cloudflare’s local runtime |
 | `npm run test:online` | A local Worker on a temporary port, desktop Chromium and touch WebKit, QR decoding, simulated sharing, reconnect, rematch and a replay link |
 | `npm run test:online -- --series` | A best of five with a draw at 2–2, a 3–2 finish, one player skipping the ending while the other watches, and a fresh series in the same room |
 | `npm run check:package` | Rebuild the static game and the TypeScript relay, then run a Cloudflare dry run without publishing |
 
-The [session tests](../session-test.ts) run the production connection code against a simulated socket and browser visibility events. Effect’s test clock advances through deadlines without waiting for wall time. [Tear](../session-property.ts) uses seed `20261226` by default. Try `PBT_SEED=42 PBT_MAX_RUNS=1000 npm run test:session` for another sequence. To repeat a failure, set `PBT_REPLAY` to the printed token and run `node session-property.ts`. Tear is a development dependency. Players need only a browser.
+The [session tests](../session-test.ts) run the production connection code against a simulated socket and browser visibility events. Effect’s test clock advances through deadlines without waiting for wall time. [Tear](../session-property.ts) uses seed `20261226` by default. Try `PBT_SEED=42 PBT_MAX_RUNS=1000 npm run test:session` for another sequence.
 
-GitHub Actions runs the release checks, portrait tests, landscape tests and multiplayer tests in parallel. Each orientation covers Chromium and WebKit. Run `node browser.ts portrait` or `node browser.ts landscape` to reproduce one group. `npm run test:browser` runs both groups and the arena checks. When upgrading Playwright, update the [container tag and digest](../.github/workflows/test.yml) to match the locked version.
+The [duel tests](../duel-property.ts) visit consecutive boards and use Tear to vary movement, planting and delivery. Each board has its own property. Tear can shrink the opening choices and the seed for the rest of each input stream. To reproduce a failure, run the printed `PBT_REPLAY=… node …` command, including the board arguments. To explore other inputs on board 17, for example, run `PBT_SEED=42 node network-test.ts 1 17`. Tear is a development dependency. Players need only a browser.
+
+GitHub Actions runs the Blood, web, portrait, landscape and multiplayer jobs in parallel. The web job also rebuilds both pages, compares the offline page to Git and checks the prebuilt Worker with a dry run. Each orientation covers Chromium and WebKit. Run `node browser.ts portrait` or `node browser.ts landscape` to reproduce one group. `npm run test:browser` runs both groups and the arena checks. When upgrading Playwright, update the [container tag and digest](../.github/workflows/test.yml) to match the locked version.
 
 The Linux CI relay test uses `npm run test:online -- --paint-on-demand`. It draws the active board for the screenshot so two software renderers sharing one machine don’t introduce an extra network stall. The separate offline suite, default local duel and live check all draw continuously.
 

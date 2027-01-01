@@ -57,30 +57,24 @@ The trailer follows three seeded matches against the game’s CPU. Red’s input
 
 ## Build and test
 
-The [WebAssembly module](web/duel.wasm) is checked in. With Node 26, you can build and test both versions from the project root.
+The [WebAssembly module](web/duel.wasm) is checked in. With Node 26 alone, run `npm ci` and `npm run check:release` to build both pages and the relay, check types and run game and network tests. This works without a Blood compiler or Cloudflare account.
+
+For the full development setup, install [just](https://just.systems/), Node 26 (see [.node-version](.node-version)) and Blood 0.0.28. From the project root:
 
 ```sh
-npm ci
-npm run check:release
-npx playwright install --only-shell chromium webkit
-npm run test:browser
+just setup       # Install locked npm and Blood dependencies, Chromium and WebKit
+just check       # Native Blood checks and the same web checks as CI
+just build       # Package the offline page, hosted game and relay
+just run         # Serve the local game and relay at http://127.0.0.1:5193/
 ```
 
-`npm run check:release` builds the offline page, hosted game and relay, then runs type checks, game tests and simulated network duels. It does not deploy.
+`just fmt` writes TypeScript formatting. `just lint` runs type-aware Oxlint. `just check` verifies formatting without writing, runs the linter and strict TypeScript checks, and includes `just test`. Run `just pack` after changing offline browser sources to refresh `index.html`. `just dry-run` rebuilds and checks the deployment bundle without publishing.
 
-To change the engine, use Blood 0.0.28, LLVM and LLD 22, Node 26 and [just](https://just.systems/). `just build` uses Homebrew’s LLVM and LLD 22 on macOS. Elsewhere, put them on your PATH for the Wasm build.
+`just test` runs native Blood tests, checks all 65,536 board seeds, plays 512 duels against a stationary player, compares 32 replays per arena tick by tick, and checks multiplayer sessions, network duels and the local Worker. [Tear](https://github.com/anomalyco/tear) generates inputs and Effect’s test clock advances through timeouts. `just stress 42` runs larger session, pair and network suites with seed 42. See the [multiplayer checks](docs/guide.md#multiplayer-checks) for budgets and replay commands.
 
-```sh
-blood pkg fetch
-blood check .
-blood lint .
-just build
-just test
-```
+**Engine changes:** `just wasm` recompiles the engine and repacks the offline page. It uses Homebrew’s LLVM and LLD 22 on macOS. Elsewhere, put LLVM and LLD 22 on your PATH. Normal builds and CI use the shipped Wasm.
 
-`npm test` checks all 65,536 board seeds, 512 duels against a stationary player, replay compatibility and multiplayer sessions. [Tear](https://github.com/anomalyco/tear) generates the connection sequences and Effect’s test clock advances through timeouts. `just test` also runs the native Blood tests and compares 32 replays per arena, tick by tick. Browser tests exercise the offline page in Chromium and WebKit at desktop and phone sizes. See the [testing and capture notes](docs/guide.md#testing-and-capture) for replay checks, fuzzing and a six-second gameplay capture.
-
-For multiplayer, run `npm run check:relay` and `npm run test:online`. The [multiplayer checks](docs/guide.md#multiplayer-checks) include a two-browser duel and a forced disconnect.
+**Browser checks:** Run `npm run test:browser` for the offline page at desktop and phone sizes and `npm run test:online` for a two-browser duel and forced disconnect. Both use Chromium and WebKit. See the [testing and capture notes](docs/guide.md#testing-and-capture) for fuzzing and a six-second gameplay capture.
 
 ## Credits and license
 
