@@ -125,7 +125,7 @@ function events(old: Int32Array, heard?: Heard) {
 }
 // Only the next ring pulses. A solid field of dark crosshatches marks
 // lost ground, with brighter marks on the safe side of the boundary.
-function perimeter(t: number) {
+function perimeter(_t: number) {
   for (const p of cells) {
     const left = edgeTime(p)
     if (left <= 0 || left > INTERVAL) continue
@@ -225,7 +225,7 @@ function flash(p: number) {
       )
     }
 }
-function effects(t: number) {
+function effects(_t: number) {
   for (let p of cells) if (s[FIRE + p] > 0) flash(p)
   for (let b of bursts) {
     const elapsed = (inkTick() - b.t) / 60

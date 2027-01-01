@@ -76,7 +76,7 @@ for (let seed = 0; seed < total; seed++) {
   assert([24, 26, 28].includes(boxes))
   for (let p of [16, 17, 18, 31, 33, 46, 47, 48, 67, 81, 82, 83, 97]) assert.equal(s[40 + p], 0)
   assert.equal(s[1060 + 82], 1)
-  assert.deepEqual([19, 49, 61, 63].map((p) => s[1060 + p]).sort(), [0, 1, 2, 3])
+  assert.deepEqual([19, 49, 61, 63].map((p) => s[1060 + p]).sort((a, b) => a - b), [0, 1, 2, 3])
   assert.equal(s[11], 1)
   assert.equal(s[23], 1)
   q[0] = 16

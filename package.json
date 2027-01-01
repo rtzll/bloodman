@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware --deny-warnings .",
     "typecheck": "tsc -p tsconfig.tools.json && tsc -p tsconfig.web.json && tsc",
     "test": "node test.ts && node steering-test.ts && node replay-test.ts && node platform-test.ts && node protocol-test.ts && npm run test:session",
     "test:session": "node session-test.ts && node session-property.ts",

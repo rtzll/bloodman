@@ -459,9 +459,10 @@ for (const [id, run] of Object.entries({
     if (mode === 'ready' || mode === 'intro') start()
   },
 })) {
-  $(id).addEventListener('click', (e) => {
+  $(id).addEventListener('click', (_e) => {
     $(id).blur()
     if (id !== 'sound') unlock()
+    // oxlint-disable-next-line typescript/no-floating-promises -- copyReplay handles its own result.
     run()
   })
 }

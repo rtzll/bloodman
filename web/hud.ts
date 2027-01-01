@@ -148,6 +148,7 @@ function pixels(pattern: string[], klass = '') {
   const w = max(...pattern.map((row) => row.length))
   let path = ''
   pattern.forEach((row, y) =>
+    // oxlint-disable-next-line typescript/no-misused-spread -- Each ASCII cell is one pixel.
     [...row].forEach((v, x) => {
       if (v === '#') path += 'M' + x + ' ' + y + 'h1v1h-1Z'
     }),
@@ -200,6 +201,7 @@ const numerals = [
 function display(e: HTMLElement, value: number) {
   const num = digits(value)
   e.setAttribute('aria-label', num)
+  // oxlint-disable-next-line typescript/no-misused-spread -- Only decimal digits.
   e.innerHTML = [...num].map((c) => numerals[Number(c)]).join('')
 }
 const reserve = document.querySelector('.reserve')!

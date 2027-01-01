@@ -1,0 +1,11 @@
+{
+  "ignorePatterns": ["target/", "dist/", ".cloudflare/"],
+  "overrides": [
+    {
+      "files": ["web/{arenas,art,audio,effects,finale,finish,friend,game,hud,intro,touch,truce}.ts"],
+      "rules": {
+        "no-unused-vars": ["warn", { "vars": "local", "argsIgnorePattern": "^_" }]
+      }
+    }
+  ]
+}

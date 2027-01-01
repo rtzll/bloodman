@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 110,
+  "ignorePatterns": ["**/*.*", "!**/*.ts", "target/", "dist/", ".cloudflare/"]
+}

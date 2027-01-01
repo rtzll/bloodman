@@ -15,6 +15,7 @@ function stillFriends() {
   const hearts = [false, true].map((paper) => {
     const c = layer(132, 120)
     icons.heart.forEach((row, j) =>
+      // oxlint-disable-next-line typescript/no-misused-spread -- Each ASCII cell is one pixel.
       [...row].forEach((cell, i) => {
         if (cell !== '#') return
         const gloss = i === 2 && j === 1

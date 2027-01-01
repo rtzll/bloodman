@@ -369,7 +369,7 @@ for (const [browser, width, height, touch] of selected) {
       introduced = -1
       start()
       const width = board.canvas.width
-      const blit = board.drawImage
+      const blit = board.drawImage.bind(board)
       let images = 0
       board.drawImage = function (...args: unknown[]) {
         images++

@@ -102,6 +102,7 @@ function setup(context: AudioContext | OfflineAudioContext) {
 // Build one clip at a time while the menu is idle. No audio context or
 // playback until a gesture. An early tap can request any clip immediately.
 const voiceLengths = [9600, 4800, 36000, 36000, 27000, 9000, 28800, 14400, 28800]
+// oxlint-disable-next-line unicorn/no-new-array -- Reserve empty slots for lazy decoding.
 const bank = new Array<AudioBuffer>(voiceLengths.length + 8)
 function voiceBuffer(i: number) {
   if (bank[i]) return bank[i]
